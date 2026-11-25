@@ -364,16 +364,13 @@ export default function App() {
     return (
       <main className="account-page">
         <header className="account-top">
-          <b className="brand">
+          <button type="button" className="brand account-home" onClick={() => setShowStore(true)} aria-label={t("Về cửa hàng")}>
             <i>
               <BookOpen />
             </i>{" "}
             m&#x1ED9;c<span>.</span>
-          </b>
+          </button>
           <span className="customer-top-actions">
-            <button className="secondary" onClick={() => setShowStore(true)}>
-              {t("Về cửa hàng")}
-            </button>
             <button
               className="secondary"
               onClick={() => setAccountView("orders")}

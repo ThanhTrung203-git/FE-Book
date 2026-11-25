@@ -693,7 +693,6 @@ export default function Storefront({
                 <span>{t("Đơn hàng của tôi")}</span>
               </button>
             )}
-            <HeaderDisplayControls />
             <button
               className="mp-header-action mp-cart"
               onClick={() => setCartOpen(true)}
@@ -705,12 +704,9 @@ export default function Storefront({
               </span>
               <span>{t("Giỏ hàng")}</span>
             </button>
+            <HeaderDisplayControls />
           </div>
         </div>
-        <nav className="mp-nav" aria-label={t("Điều hướng cửa hàng")}>
-          <a href="#books">{t("Sách")}</a>
-          <a href="#about">{t("Về Mộc")}</a>
-        </nav>
       </header>
 
       <div className="mp-container">

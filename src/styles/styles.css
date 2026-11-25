@@ -748,6 +748,13 @@ th:first-child {
   color: #777;
   font-size: 12px;
 }
+.account-home {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
 .account-content {
   width: min(100% - 32px, 980px);
   margin: 36px auto;

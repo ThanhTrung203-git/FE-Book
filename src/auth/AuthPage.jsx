@@ -77,7 +77,7 @@ export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRe
           </h1>
           <p>{t("Chăm chút từng trang sách, kết nối những tâm hồn yêu đọc.")}</p>
         </div>
-        <small>{t("Đọc chậm. Sống sâu. · EST. 2024")}</small>
+        <small>{t("Đọc chậm. Sống sâu. · EST. 2026")}</small>
       </section>
       <section className="loginbox">
         <div className="auth-system-label">
@@ -238,7 +238,7 @@ export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRe
           <p className="secure">
             <ShieldCheck size={15} /> {t("Thông tin tài khoản được bảo vệ an toàn")} </p>
         </div>
-        <small>© 2025 Mộc Bookstore</small>
+        <small>© 2026 Mộc Bookstore</small>
       </section>
     </main>
   );
