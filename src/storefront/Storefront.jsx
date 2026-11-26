@@ -31,6 +31,8 @@ import {
 import { CartPanel, CheckoutModal } from "../orders/OrderCheckout.jsx";
 import { useLanguage } from "../shared/i18n.jsx";
 import { HeaderDisplayControls } from "../theme/ThemePreferences.jsx";
+import { bookFormat, bookFormatLabel, cartKey } from "../shared/bookFormats.js";
+import { api } from "../shared/api.js";
 import "./storefront.css";
 import "../styles/promotions.css";
 
@@ -92,10 +94,38 @@ function PromotionalPrice({ book, compact = false }) {
   </div>;
 }
 
-function BookDetails({ book, onClose, loading, error, onAddToCart, token, user, onLogin }) {
+function BookDetails({ book, onClose, loading, error, onAddToCart, token, user, onLogin, onOpenEbook }) {
   const { t, money, categoryLabel } = useLanguage();
   const closeButton = useRef(null);
   const [couponSuggestions, setCouponSuggestions] = useState([]);
+  const [edition, setEdition] = useState(null);
+  const [ownsEbook, setOwnsEbook] = useState(false);
+  const [format, setFormat] = useState("paper");
+  useEffect(() => {
+    const controller = new AbortController();
+    getJson(`/ebooks/${book.id}`, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setEdition(result.data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [book.id]);
+  const offered = Number(edition?.book_id) === Number(book.id) ? edition : null;
+  useEffect(() => {
+    if (!offered || !token || user?.role !== "customer") return;
+    const controller = new AbortController();
+    api(`/my/ebooks/${book.id}`, { token, signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setOwnsEbook(Boolean(data?.access?.some(item => item.first_page === null && item.last_page === null)));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [book.id, offered, token, user?.role]);
+  const formats = ["paper"];
+  if (offered && offered.ebook_available !== false) formats.push("ebook");
+  if (offered?.combo_price != null) formats.push("combo");
+  const selectedFormat = formats.includes(format) && !(ownsEbook && format === "combo") ? format : "paper";
+  const variantPrice = selectedFormat === "ebook" ? offered?.full_price : offered?.combo_price;
+  const separatePrice = Number(book.unit_price ?? book.price) + Number(offered?.full_price ?? 0);
+  const savings = offered?.combo_price == null ? 0 : Math.max(0, separatePrice - Number(offered.combo_price));
   useEffect(() => {
     let active = true;
     getJson(`/promotions/books/${book.id}`).then((result) => {
@@ -173,14 +203,36 @@ function BookDetails({ book, onClose, loading, error, onAddToCart, token, user, 
               </p>
             )}
             {error && <p className="store-detail-error">{t(error)}</p>}
-            <PromotionalPrice book={book} />
-            {couponSuggestions.length > 0 && <section className="book-promo-suggestions" aria-label={t('Ưu đãi liên quan')}>
+            {offered && <fieldset className="mb-3 flex flex-wrap gap-2 rounded-lg border border-solid border-(--theme-border) px-3 py-2">
+              <legend>{t("Phiên bản")}</legend>
+              {formats.map(option =>
+                <label key={option} className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input type="radio" name="book-format" checked={selectedFormat === option}
+                    disabled={option === "combo" && ownsEbook} onChange={() => setFormat(option)} />
+                  {t(bookFormatLabel(option))}
+                </label>,
+              )}
+            </fieldset>}
+            {ownsEbook && offered?.combo_price != null && <p role="status">
+              {t("Bạn đã sở hữu Ebook của cuốn này. Hãy chọn sách giấy thay cho Combo.")}
+            </p>}
+            {offered?.is_demo && selectedFormat !== "paper" && <p className="my-2 text-(--theme-accent)">
+              {t("Ebook demo · Nội dung giả lập")}
+            </p>}
+            {selectedFormat === "paper" ? <PromotionalPrice book={book} /> :
+              <strong className="text-lg text-(--theme-accent)">{money(variantPrice)}</strong>}
+            {selectedFormat === "combo" && savings > 0 && <p className="my-2 text-(--theme-accent)">
+              {t("Tiết kiệm {amount} ({percent}%) so với mua riêng", {
+                amount: money(savings), percent: Math.round(savings / separatePrice * 1000) / 10,
+              })}
+            </p>}
+            {selectedFormat === "paper" && couponSuggestions.length > 0 && <section className="book-promo-suggestions" aria-label={t('Ưu đãi liên quan')}>
               <b>{t('Ưu đãi liên quan')}</b>
               {couponSuggestions.map((coupon) => <div key={coupon.id}><span><strong>{coupon.code}</strong> · {coupon.name}<small>{t('Đơn tối thiểu')} {money(coupon.min_order_amount)} · {t('Hạn dùng')}: {coupon.end_at}</small></span><small>{coupon.discount_type === 'percent' ? `${coupon.discount_value}%` : money(coupon.discount_value)} · {t('Có thể áp dụng')}</small></div>)}
               <small>{t('Điều kiện sẽ được xác nhận theo giỏ hàng khi thanh toán.')}</small>
             </section>}
             <p className="mp-detail-availability">
-              {Number(book.stock_quantity) > 0 ? (
+              {selectedFormat === "ebook" ? t("Đọc trực tuyến") : Number(book.stock_quantity) > 0 ? (
                 <>
                   <CheckCircle2 size={15} />
                   {t("Còn hàng")}
@@ -192,13 +244,19 @@ function BookDetails({ book, onClose, loading, error, onAddToCart, token, user, 
             <button
               className="primary store-add-cart"
               disabled={
-                loading || Boolean(error) || Number(book.stock_quantity) < 1
+                loading || Boolean(error) || (selectedFormat === "ebook" && ownsEbook)
+                || (selectedFormat !== "ebook" && Number(book.stock_quantity) < 1)
               }
-              onClick={() => onAddToCart(book)}
+              onClick={() => onAddToCart(selectedFormat === "paper" ? book : {
+                ...book, book_format: selectedFormat, price: variantPrice,
+                unit_price: variantPrice, original_unit_price: variantPrice,
+              })}
             >
               <ShoppingBag size={17} />
               {t("Thêm vào giỏ hàng")}
             </button>
+            {offered && selectedFormat === "ebook" && <button type="button" className="secondary mt-2"
+              onClick={onOpenEbook ? () => onOpenEbook(book.id) : onLogin}>{t("Xem bản điện tử")}</button>}
             <dl className="store-book-meta">
               <div>
                 <dt>{t("Tác giả")}</dt>
@@ -297,6 +355,8 @@ export default function Storefront({
   onWishlist,
   onOpenOrder,
   focusBookId,
+  onOpenEbook,
+  onViewEbooks,
 }) {
   const { t, money, categoryLabel } = useLanguage();
   const [books, setBooks] = useState([]);
@@ -546,14 +606,26 @@ export default function Storefront({
   }
   useEffect(() => { if(focusBookId)showDetails({id:focusBookId}); }, [focusBookId]);
   function addToCart(book) {
-    if (Number(book.stock_quantity) < 1) return;
+    const format = bookFormat(book);
+    if (format !== "ebook" && Number(book.stock_quantity) < 1) return;
     if (!token) {
       closeDetails();
       onLogin?.();
       return;
     }
-    const existing = cart.find((item) => item.id === book.id);
-    if (existing && existing.quantity >= Number(book.stock_quantity)) {
+    const existing = cart.find(item => cartKey(item) === cartKey(book));
+    const physicalCount = cart.filter(item => item.id === book.id && bookFormat(item) !== "ebook")
+      .reduce((sum, item) => sum + item.quantity, 0);
+    const otherDigitalFormat = cart.some(item => item.id === book.id && bookFormat(item) !== "paper" && cartKey(item) !== cartKey(book));
+    if (format !== "paper" && otherDigitalFormat) {
+      setCartNotice({ key: "Hãy chọn Ebook hoặc Combo cho cùng một đầu sách.", type: "warning" });
+      return;
+    }
+    if (format === "ebook" && existing) {
+      setCartNotice({ key: "Ebook đã có trong giỏ hàng.", type: "warning" });
+      return;
+    }
+    if (format !== "ebook" && physicalCount >= Number(book.stock_quantity)) {
       setCartNotice({
         key: "Giỏ hàng đã có đủ số lượng sách hiện có.",
         type: "warning",
@@ -561,10 +633,10 @@ export default function Storefront({
       return;
     }
     setCart((current) => {
-      const existing = current.find((item) => item.id === book.id);
+      const existing = current.find(item => cartKey(item) === cartKey(book));
       return existing
         ? current.map((item) =>
-            item.id === book.id
+            cartKey(item) === cartKey(book)
               ? {
                   ...book,
                   quantity: Math.min(
@@ -658,6 +730,9 @@ export default function Storefront({
                       }}
                     >
                       <UserRound size={16} /> {t("Hồ sơ")}
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { closeAccountMenu(); onViewEbooks?.(); }}>
+                      <BookOpen size={16} /> {t("Tủ sách điện tử")}
                     </button>
                     <button
                       type="button"
@@ -1199,18 +1274,20 @@ export default function Storefront({
       </a>
       {selectedBook && (
         <BookDetails
+          key={selectedBook.id}
           book={selectedBook}
           loading={detailLoading}
           error={detailError}
           onClose={closeDetails}
           onAddToCart={addToCart}
-          token={token} user={user} onLogin={onLogin}
+          token={token} user={user} onLogin={onLogin} onOpenEbook={onOpenEbook}
         />
       )}
       {cartOpen && (
         <CartPanel
           cart={cart}
           setCart={setCart}
+          token={token}
           onClose={() => setCartOpen(false)}
           onCheckout={() => {
             setCartOpen(false);

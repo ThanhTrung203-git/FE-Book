@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseBulkNames, runBulkActions } from "../src/bulkActions.js";
+import { parseBulkNames, runBulkActions } from "../src/shared/bulkActions.js";
 
 test("catalog name lists preserve Unicode, remove duplicates and validate size/length",()=>{
   const parsed=parseBulkNames(" Nguyễn Nhật Ánh \r\nNXB Trẻ\nnguyễn nhật ánh\n\n");

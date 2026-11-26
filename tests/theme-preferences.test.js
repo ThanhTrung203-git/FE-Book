@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { THEME_KEY, readThemePreference, persistThemePreference, resolveTheme } from "../src/themePreferences.js";
+import { THEME_KEY, readThemePreference, persistThemePreference, resolveTheme } from "../src/theme/themePreferences.js";
 test("first visit follows system and invalid preferences fall back to system",()=>{
   assert.equal(readThemePreference({getItem:()=>null}),"system");
   assert.equal(readThemePreference({getItem:()=>"broken"}),"system");

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addSearchHistory, cleanSearchHistory, readSearchHistory } from '../src/searchHistory.js';
+import { addSearchHistory, cleanSearchHistory, readSearchHistory } from '../src/storefront/searchHistory.js';
 
 test('recent searches deduplicate accents/case and move reused terms to the front', () => {
   assert.deepEqual(addSearchHistory(['Đắc nhân tâm', 'Nhà giả kim'], 'dac nhan tam'), ['dac nhan tam', 'Nhà giả kim']);

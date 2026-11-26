@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPaymentNotice, getOrderStatusMessage, ORDER_STEPS } from '../src/orderPresentation.js';
+import { getPaymentNotice, getOrderStatusMessage, ORDER_STEPS } from '../src/orders/orderPresentation.js';
 
 test('successful payment reports the confirmed amount without advancing order status', () => {
   const order = { order_code: 'ORD-37', total_amount: '95500', status: 'pending', payment_method: 'vnpay', payment_status: 'paid' };

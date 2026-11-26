@@ -1,3 +1,4 @@
+import { bookFormat, bookFormatLabel, cartKey, toOrderItem } from "../shared/bookFormats.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoaderCircle, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { api } from "../shared/api.js";
@@ -37,56 +38,66 @@ function promotionName(name, t) {
   return t(name);
 }
 
-export function CartPanel({ cart, setCart, onClose, onCheckout }) {
+export function CartPanel({ cart, setCart, token, onClose, onCheckout }) {
   const { t, money } = useLanguage();
-  const [availability, setAvailability] = useState({});
-  const [checkingAvailability, setCheckingAvailability] = useState(false);
-  const total = cart.reduce((sum, item) => sum + Number(item.unit_price ?? item.price) * item.quantity, 0);
-  const change = (id, amount) => setCart((current) => current
-    .map((item) => item.id === id ? { ...item, quantity: Math.max(1, item.quantity + amount) } : item));
+  const [check, setCheck] = useState(null);
+  const itemsJson = JSON.stringify(cart.map(toOrderItem));
+  const currentCheck = check?.itemsJson === itemsJson ? check : null;
+  const checkingAvailability = cart.length > 0 && !currentCheck;
+  const unavailable = currentCheck?.error;
+  const quote = currentCheck?.quote;
+  const prices = new Map(quote?.items.map(line => [cartKey(line), line]));
+  const total = quote?.total_amount ?? cart.reduce((sum, item) => sum + Number(item.unit_price ?? item.price) * item.quantity, 0);
+
+  const change = (key, amount) => setCart(current => current.map(item =>
+    cartKey(item) === key ? { ...item, quantity: Math.min(99, Math.max(1, item.quantity + amount)) } : item,
+  ));
+
   useEffect(() => {
-    let active = true;
-    if (!cart.length) {
-      setAvailability({});
-      setCheckingAvailability(false);
-      return () => { active = false; };
-    }
-    setCheckingAvailability(true);
-    Promise.all(cart.map(async (item) => {
-      try {
-        const result = await api(`/books/${item.id}`);
-        const current = result.data;
-        const stock = Number(current?.stock_quantity || 0);
-        if (!current || !current.is_active) return [item.id, t("Sách đã được ẩn khỏi cửa hàng.")];
-        if (stock < 1) return [item.id, t("Sách hiện đã hết hàng.")];
-        if (stock < item.quantity) return [item.id, t("Chỉ còn {quantity} cuốn; hãy giảm số lượng trong giỏ.", { quantity: stock })];
-        return [item.id, ""];
-      } catch (error) {
-        return [item.id, error.status === 404 ? t("Sách đã được ẩn khỏi cửa hàng.") : t("Không kiểm tra được tình trạng sách. Hãy thử lại.")];
-      }
-    })).then((entries) => { if (active) setAvailability(Object.fromEntries(entries)); })
-      .finally(() => { if (active) setCheckingAvailability(false); });
-    return () => { active = false; };
-  }, [cart, t]);
-  const unavailable = cart.some((item) => Boolean(availability[item.id]));
+    const items = JSON.parse(itemsJson);
+    if (!items.length) return;
+    const controller = new AbortController();
+    api("/orders/quote", { method: "POST", token, signal: controller.signal, body: JSON.stringify({ items }) })
+      .then(result => { if (!controller.signal.aborted) setCheck({ itemsJson, quote: result.data }); })
+      .catch(error => { if (!controller.signal.aborted) setCheck({ itemsJson, error: error.message }); });
+    return () => controller.abort();
+  }, [itemsJson, token]);
   return <div className="order-overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <section className="cart-panel" role="dialog" aria-modal="true" aria-labelledby="cart-title">
       <header><div><span className="store-kicker">{t("TỦ SÁCH NHÀ MỘC")}</span><h2 id="cart-title">{t("Giỏ hàng")}</h2></div><button className="icon" onClick={onClose} aria-label={t("Đóng")}><X /></button></header>
       {cart.length === 0 ? <div className="order-empty"><ShoppingBag /><b>{t("Giỏ hàng đang trống")}</b><span>{t("Chọn một cuốn sách bạn yêu thích nhé.")}</span></div>
-        : <><div className="cart-items">{cart.map((item) => <article className="cart-item" key={item.id}>
+        : <><div className="cart-items">{cart.map(item => {
+          const key = cartKey(item);
+          const format = bookFormat(item);
+          const line = prices.get(key);
+          const price = line?.unit_price ?? item.unit_price ?? item.price;
+          const original = line?.original_unit_price ?? item.original_unit_price ?? item.price;
+          return <article className="cart-item" key={key}>
           {item.cover_url ? <img src={item.cover_url} alt="" /> : <div className="cart-no-cover"><ShoppingBag /></div>}
-          <div className="cart-item-copy"><b>{item.title}</b><small>{Number(item.original_unit_price ?? item.price) > Number(item.unit_price ?? item.price) ? <><del>{money(item.original_unit_price ?? item.price)}</del> <strong>{money(item.unit_price)}</strong></> : money(item.unit_price ?? item.price)}</small>{checkingAvailability ? <small className="cart-checking">{t("Đang kiểm tra số lượng…")}</small> : availability[item.id] ? <small className="cart-unavailable">{availability[item.id]}</small> : null}<div className="cart-quantity"><button onClick={() => change(item.id, -1)} aria-label={t("Giảm số lượng")}><Minus size={13} /></button><span>{item.quantity}</span><button onClick={() => change(item.id, 1)} aria-label={t("Tăng số lượng")}><Plus size={13} /></button><button className="cart-remove" onClick={() => setCart((current) => current.filter((book) => book.id !== item.id))} aria-label={t("Xóa sách")}><Trash2 size={14} /></button></div></div>
-        </article>)}</div>{unavailable && <p className="order-message order-error">{t("Một số sách đã bị ẩn hoặc không đủ số lượng. Hãy xóa sách đó khỏi giỏ trước khi đặt hàng.")}</p>}<footer className="cart-total"><span>{t("Tạm tính")}</span><b>{money(total)}</b><button className="primary wide" disabled={checkingAvailability || unavailable} onClick={onCheckout}>{checkingAvailability ? t("Đang kiểm tra sách…") : unavailable ? t("Cập nhật giỏ hàng để tiếp tục") : t("Tiếp tục đặt hàng　→")}</button></footer></>}
+          <div className="cart-item-copy">
+            <b>{item.title}</b><span>{t(bookFormatLabel(format))}</span>
+            <small>{Number(original) > Number(price) ? <><del>{money(original)}</del> <strong>{money(price)}</strong></> : money(price)}</small>
+            <div className="cart-quantity">
+              {format !== "ebook" && <button onClick={() => change(key, -1)} aria-label={t("Giảm số lượng")}><Minus size={13} /></button>}
+              <span>{item.quantity}</span>
+              {format !== "ebook" && <button onClick={() => change(key, 1)} aria-label={t("Tăng số lượng")}><Plus size={13} /></button>}
+              <button className="cart-remove" onClick={() => setCart(current => current.filter(book => cartKey(book) !== key))} aria-label={t("Xóa sách")}><Trash2 size={14} /></button>
+            </div>
+          </div>
+        </article>;
+        })}</div>{unavailable && <p className="order-message order-error">{promotionErrorText({ code: unavailable }, t, money)}</p>}<footer className="cart-total"><span>{t("Tạm tính")}</span><b>{money(total)}</b><button className="primary wide" disabled={checkingAvailability || Boolean(unavailable)} onClick={onCheckout}>{checkingAvailability ? t("Đang kiểm tra sách…") : unavailable ? t("Cập nhật giỏ hàng để tiếp tục") : t("Tiếp tục đặt hàng　→")}</button></footer></>}
     </section>
   </div>;
 }
 
 export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
   const { t, money, dateTime } = useLanguage();
+  const ships = cart.some(item => bookFormat(item) !== "ebook");
+  const hasDigital = cart.some(item => bookFormat(item) !== "paper");
   const [form, setForm] = useState({
     recipient_name: user?.full_name || "", recipient_phone: user?.phone || "", address_line: "",
     to_province_id: null, to_province_name: "", to_ward_code: "", to_ward_name: "",
-    to_district_name: "", is_new_to_address: true, payment_method: "cod",
+    to_district_name: "", is_new_to_address: true, payment_method: hasDigital ? "vnpay" : "cod",
   });
   const [alternateAddress, setAlternateAddress] = useState(false);
   const alternateAddressRef = useRef(false);
@@ -122,9 +133,19 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
     }));
   };
   const total = useMemo(() => cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0), [cart]);
-  const itemKey = useMemo(() => JSON.stringify(cart.map((item) => ({ book_id: item.id, quantity: item.quantity }))), [cart]);
+  const itemKey = useMemo(() => JSON.stringify(cart.map(toOrderItem)), [cart]);
+
+  function closeCheckout() {
+    if (busy) return;
+    if (pendingPaymentOrder) {
+      onComplete(pendingPaymentOrder, pendingPaymentOrder.email_sent, true);
+    } else {
+      onClose();
+    }
+  }
 
   useEffect(() => {
+    if (!ships) return;
     let active = true;
     api("/auth/me/profile", { token })
       .then((result) => {
@@ -149,7 +170,7 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [token, user?.full_name]);
+  }, [token, user?.full_name, ships]);
 
   useEffect(() => {
     let active = true;
@@ -167,7 +188,9 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
   }, [itemKey, orderCode, token, cart.length]);
 
   async function submit(event) {
-    event.preventDefault(); setBusy(true); setError(""); setSuccess("");
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true); setError(""); setSuccess("");
     if (pendingPaymentOrder) {
       try {
         const retry = await api(`/orders/${pendingPaymentOrder.id}/payments/vnpay`, { method: "POST", token });
@@ -183,14 +206,14 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
       return;
     }
     const shipping = activeAddress;
-    if (![shipping.recipient_name, shipping.recipient_phone].every((value) => String(value || "").trim())) {
+    if (ships && ![shipping.recipient_name, shipping.recipient_phone].every((value) => String(value || "").trim())) {
       setError(t(alternateAddress ? "Vui lòng nhập người nhận và số điện thoại." : "Vui lòng cập nhật tên và số điện thoại trong hồ sơ trước khi đặt hàng."));
       setBusy(false);
       return;
     }
-    if (![shipping.address_line, shipping.to_province_name, shipping.to_ward_name]
+    if (ships && (![shipping.address_line, shipping.to_province_name, shipping.to_ward_name]
       .every((value) => String(value || "").trim())
-      || (!shipping.is_new_to_address && !String(shipping.to_district_name || "").trim())) {
+      || (!shipping.is_new_to_address && !String(shipping.to_district_name || "").trim()))) {
       setError(t(alternateAddress ? "Vui lòng nhập đầy đủ thông tin và chọn địa chỉ nhận hàng mới." : "Thông tin giao hàng trong hồ sơ chưa đầy đủ. Hãy chọn Địa chỉ nhận hàng khác để nhập thông tin."));
       setBusy(false);
       return;
@@ -200,13 +223,17 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
       const result = await api("/orders", {
         method: "POST", token,
         body: JSON.stringify({
-          recipient_name: shipping.recipient_name.trim(), recipient_phone: shipping.recipient_phone.trim(),
-          shipping_address: addressParts.join(", "), to_ward_name: shipping.to_ward_name,
-          to_province_name: shipping.to_province_name,
-          ...(shipping.is_new_to_address ? {} : { to_district_name: shipping.to_district_name.trim() }),
-          is_new_to_address: shipping.is_new_to_address,
+          ...(ships ? {
+            recipient_name: shipping.recipient_name.trim(),
+            recipient_phone: shipping.recipient_phone.trim(),
+            shipping_address: addressParts.join(", "),
+            to_ward_name: shipping.to_ward_name,
+            to_province_name: shipping.to_province_name,
+            to_district_name: shipping.is_new_to_address ? "" : shipping.to_district_name.trim(),
+            is_new_to_address: shipping.is_new_to_address,
+          } : {}),
           payment_method: form.payment_method,
-          items: cart.map((item) => ({ book_id: item.id, quantity: item.quantity })),
+          items: cart.map(toOrderItem),
           order_promotion_code: orderCode.trim() || null,
         }),
       });
@@ -231,11 +258,12 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
     finally { setBusy(false); }
   }
 
-  return <div className="order-overlay checkout-overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  return <div className="order-overlay checkout-overlay" onMouseDown={(event) => event.target === event.currentTarget && closeCheckout()}>
     <section className="checkout-panel" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
-      <header><div><span className="store-kicker">{t("GIAO HÀNG TẬN NƠI")}</span><h2 id="checkout-title">{t("Thông tin đặt hàng")}</h2></div><button className="icon" onClick={onClose} aria-label={t("Đóng")}><X /></button></header>
+      <header><div>{ships && <span className="store-kicker">{t("GIAO HÀNG TẬN NƠI")}</span>}<h2 id="checkout-title">{t("Thông tin đặt hàng")}</h2></div><button className="icon" onClick={closeCheckout} disabled={busy} aria-label={t("Đóng")}><X /></button></header>
       <div className="checkout-layout"><form className="checkout-form" onSubmit={submit}>
-        <div className="checkout-address-heading checkout-full"><b>{t(alternateAddress ? "Thông tin nhận hàng" : "Thông tin hiện tại")}</b></div>
+        {ships && !pendingPaymentOrder && <>
+        <div className="checkout-full text-[12px]"><b>{t(alternateAddress ? "Thông tin nhận hàng" : "Thông tin hiện tại")}</b></div>
         <label>{t("Người nhận")}<input required disabled={!alternateAddress} value={activeAddress.recipient_name} onChange={(event) => setActiveAddress((current) => ({ ...current, recipient_name: event.target.value }))} /></label>
         <label>{t("Số điện thoại")}<input required disabled={!alternateAddress} type="tel" value={activeAddress.recipient_phone} onChange={(event) => setActiveAddress((current) => ({ ...current, recipient_phone: event.target.value }))} /></label>
         <label className="checkout-full">{t("Địa chỉ cụ thể")}<input required disabled={!alternateAddress} maxLength="1024" placeholder={t("Số nhà, tên đường")} value={activeAddress.address_line} onChange={(event) => setActiveAddress((current) => ({ ...current, address_line: event.target.value }))} /></label>
@@ -251,36 +279,38 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
           <input type="checkbox" checked={alternateAddress} onChange={(event) => toggleAlternateAddress(event.target.checked)} />
           {t("Địa chỉ nhận hàng khác")}
         </label>
+        </>}
+        {hasDigital && <p className="checkout-full">{t("Ebook được mở trong Tủ sách điện tử sau khi thanh toán VNPAY.")}</p>}
         <fieldset className="checkout-payment checkout-full" disabled={busy}>
           <legend>{t("Phương thức thanh toán")}</legend>
-          <label className={form.payment_method === "cod" ? "payment-option is-selected" : "payment-option"}>
+          {!hasDigital && <label className={form.payment_method === "cod" ? "payment-option is-selected" : "payment-option"}>
             <input type="radio" name="payment_method" value="cod" checked={form.payment_method === "cod"} disabled={Boolean(pendingPaymentOrder)} onChange={() => set("payment_method", "cod")} />
             <span><b>{t("Thanh toán khi nhận hàng (COD)")}</b><small>{t("Thanh toán tiền sách sau giảm giá và phí giao hàng khi nhận hàng.")}</small></span>
-          </label>
+          </label>}
           <label className={form.payment_method === "vnpay" ? "payment-option is-selected" : "payment-option"}>
             <input type="radio" name="payment_method" value="vnpay" checked={form.payment_method === "vnpay"} disabled={Boolean(pendingPaymentOrder)} onChange={() => set("payment_method", "vnpay")} />
-            <span><b>VNPAY</b><small>{t("Thanh toán trực tuyến cả tiền sách và phí giao hàng qua VNPAY.")}</small></span>
+            <span><b>VNPAY</b><small>{t(ships ? "Thanh toán trực tuyến cả tiền sách và phí giao hàng qua VNPAY." : "Đơn Ebook không có phí giao hàng.")}</small></span>
           </label>
         </fieldset>
-        <section className="checkout-promotions checkout-full">
+        {!pendingPaymentOrder && <section className="checkout-promotions checkout-full">
           <b>{t('Mã giảm giá đơn hàng')}</b>
           <div className="checkout-promo-input"><input aria-label={t('Nhập mã giảm giá')} value={orderCode} onChange={(event) => setOrderCode(event.target.value.toUpperCase())} placeholder={t('Nhập mã hoặc chọn gợi ý')} /><button type="button" className="secondary" onClick={() => setOrderCode('')} disabled={!orderCode}>{t('Bỏ mã')}</button></div>
           {quoteError && <p className="order-message order-error">{quoteError}</p>}
           {quoteLoading && <small>{t('Đang tính lại ưu đãi…')}</small>}
           {quote?.order_promotions?.length > 0 && <div className="checkout-promo-list">{quote.order_promotions.map((promotion) => <article key={promotion.id} className={!promotion.eligible ? 'is-ineligible' : ''}><div><b>{promotionName(promotion.name, t)} · {promotion.code}</b><small>{promotion.discount_type === 'percent' ? `${promotion.discount_value}%` : money(promotion.discount_value)} · {t('Đơn tối thiểu')} {money(promotion.min_order_amount)}</small><small>{promotion.eligible ? t('Hạn dùng {date}', { date: dateTime(promotion.end_at) }) : promotionReasonText(promotion, t, money)}</small></div><button type="button" className="secondary" disabled={!promotion.eligible || orderCode.toUpperCase() === promotion.code || quoteLoading} onClick={() => setOrderCode(promotion.code)}>{t(orderCode.toUpperCase() === promotion.code ? 'Đang áp dụng' : 'Áp dụng')}</button></article>)}</div>}
-        </section>
+        </section>}
         {error && <p className="order-message order-error checkout-full">{t(error)}</p>}
         {success && <p className="order-message checkout-success checkout-full">{success}</p>}
         <button className="primary checkout-full" disabled={busy || quoteLoading || (!pendingPaymentOrder && (!cart.length || !quote || Boolean(quote.promotion_error)))}>{busy ? <><LoaderCircle className="spin" size={16} /> {t(pendingPaymentOrder ? "Đang tạo liên kết thanh toán…" : "Đang tạo đơn…")}</> : (pendingPaymentOrder ? t("Thử lại thanh toán VNPAY") : form.payment_method === "vnpay" ? t("Tiếp tục đến VNPAY") : `${t("Xác nhận đặt hàng")} · ${money(quote?.total_amount ?? total)}`)}</button>
       </form><aside className="checkout-summary"><b>{t("Đơn hàng của bạn")}</b>{(quote?.items || cart).map((item) => {
-        const cartItem = cart.find((book) => String(book.id) === String(item.book_id || item.id));
+        const cartItem = cart.find(book => cartKey(book) === cartKey(item));
         const coverUrl = item.cover_url || cartItem?.cover_url;
-        return <div className="checkout-line" key={item.book_id || item.id}>
+        return <div className="checkout-line" key={cartKey(item)}>
           {coverUrl ? <img src={coverUrl} alt="" /> : <div className="checkout-line-cover"><ShoppingBag size={15} /></div>}
-          <span>{item.book_title || item.title || cartItem?.title} {t("×")} {item.quantity}</span>
+          <span>{item.book_title || item.title || cartItem?.title} {t("×")} {item.quantity}<small className="block">{t(bookFormatLabel(bookFormat(item)))}</small></span>
           <b>{money(item.line_subtotal ?? (item.unit_price ?? item.price) * item.quantity)}</b>
         </div>;
-      })}<hr /><div><span>{t('Giảm trực tiếp')}</span><b>{money(-Number(quote?.direct_discount_amount || 0))}</b></div><div><span>{t('Mã đơn hàng')}</span><b>{money(-Number(quote?.order_discount_amount || 0))}</b></div><div className="checkout-total"><span>{t("Tổng tiền sách")}</span><b>{money(quote?.total_amount ?? total)}</b></div><small>{t(form.payment_method === "vnpay" ? "Phí giao hàng sẽ được xác định trước khi chuyển đến VNPAY. Tổng thanh toán bao gồm phí giao hàng." : "Bạn sẽ thanh toán khi nhận hàng (COD). Phí giao hàng được cập nhật khi tạo vận đơn GHN.")}</small><small>{t("Giá, tồn kho và ưu đãi sẽ được backend xác nhận. Đơn hàng chờ cửa hàng xác nhận thủ công.")}</small></aside></div>
+      })}<hr /><div><span>{t('Giảm trực tiếp')}</span><b>{money(-Number(quote?.direct_discount_amount || 0))}</b></div><div><span>{t('Mã đơn hàng')}</span><b>{money(-Number(quote?.order_discount_amount || 0))}</b></div><div className="checkout-total"><span>{t("Tổng tiền sách")}</span><b>{money(quote?.total_amount ?? total)}</b></div><small>{t(!ships ? "Đơn Ebook không có phí giao hàng." : form.payment_method === "vnpay" ? "Phí giao hàng sẽ được xác định trước khi chuyển đến VNPAY. Tổng thanh toán bao gồm phí giao hàng." : "Bạn sẽ thanh toán khi nhận hàng (COD). Phí giao hàng được cập nhật khi tạo vận đơn GHN.")}</small>{ships && <small>{t("Giá, tồn kho và ưu đãi sẽ được backend xác nhận. Đơn hàng chờ cửa hàng xác nhận thủ công.")}</small>}</aside></div>
     </section>
   </div>;
 }

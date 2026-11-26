@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultOrderTimeValue } from "../src/orderTimeFilter.js";
+import { defaultOrderTimeValue } from "../src/orders/orderTimeFilter.js";
 test("default filter inputs use Vietnam time even when the UTC day differs",()=>{
   const now="2026-11-08T18:30:00Z";
   assert.equal(defaultOrderTimeValue("day",now),"2026-11-09");

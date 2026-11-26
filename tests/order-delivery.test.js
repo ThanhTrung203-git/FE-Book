@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getOrderDelivery } from '../src/orderDelivery.js';
+import { getOrderDelivery } from '../src/orders/orderDelivery.js';
 
 const now = Date.parse('2026-11-08T04:00:00Z');
 const active = { status: 'processing', ghn_status: 'ready_to_pick', ghn_expected_delivery_at: '2026-11-10T16:59:59Z' };

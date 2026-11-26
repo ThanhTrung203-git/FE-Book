@@ -1,0 +1,46 @@
+﻿@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-moc-violet: #755bdd;
+  --color-moc-violet-dark: #6346c6;
+  --color-moc-ink: #302c37;
+  --color-moc-muted: #898392;
+  --color-moc-border: #e9e5ef;
+  --color-moc-soft: #f5f0fc;
+  --font-moc: "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+@layer base {
+  * {
+    @apply box-border;
+  }
+
+  html {
+    @apply scroll-pt-24 bg-[var(--theme-page)];
+    scrollbar-color: var(--theme-border) var(--theme-page);
+  }
+
+  body {
+    @apply m-0 min-w-[360px] bg-[#f7f7fb] text-[#292a33] text-[13px] font-moc;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  html[data-theme="dark"] body {
+    @apply bg-[var(--theme-page)] text-[var(--theme-text)];
+  }
+}
+

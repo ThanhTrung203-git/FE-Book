@@ -198,7 +198,7 @@ export default function StoreSearch({
     }}><X size={16} /></button>}
     <button className="mp-search-submit" type="submit">{t('Tìm kiếm')}</button>
     {loading && <div className="mp-search-history mp-search-loading" role="status">{t('Đang tải gợi ý…')}</div>}
-    {visible && <div id={listId} className="mp-search-history mp-search-dropdown" role="listbox" aria-label={t('Gợi ý tìm kiếm')}>
+    {visible && <div id={listId} className="mp-search-history mp-search-dropdown max-h-[min(60vh,460px)] overflow-y-auto overscroll-contain" role="listbox" aria-label={t('Gợi ý tìm kiếm')}>
       {query && historyGroup}
       {categoryOptions.length > 0 && <div role="group" aria-labelledby={`${listId}-categories-label`}>
         <div className="mp-history-heading"><b id={`${listId}-categories-label`}>{t('Thể loại bán chạy')}</b></div>

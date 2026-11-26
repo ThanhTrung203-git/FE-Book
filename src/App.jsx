@@ -1,4 +1,6 @@
 import { CustomerActivityNav, WishlistPage } from "./customer/CustomerFeatures.jsx";
+import EbookLibrary from "./ebooks/EbookLibrary.jsx";
+import EbookEditor from "./ebooks/EbookEditor.jsx";
 import Dashboard from "./admin/Dashboard.jsx";
 import BookExcelImport from "./catalog/BookExcelImport.jsx";
 import { BulkPanel, BulkCheckbox, useBulkSelection } from "./shared/BulkActions.jsx";
@@ -97,6 +99,13 @@ function StockEditor({ book, close, addStock, busy }) {
     </div>
   );
 }
+function paymentView() {
+  const payment = new URLSearchParams(window.location.search).get("payment");
+  if (payment === "ebook") return "ebooks";
+  if (payment === "vnpay") return "orders";
+  return null;
+}
+
 export default function App() {
   const { t, money, categoryLabel } = useLanguage();
   let [token, T] = useState(() => localStorage.getItem(KEY) || ""),
@@ -116,15 +125,30 @@ export default function App() {
     [toast, Z] = useState(""),
     [mobile, H] = useState(false),
     [catalogManager, setCatalogManager] = useState(null),
-    [showAuth, setShowAuth] = useState(false),
+    [showAuth, setShowAuth] = useState(() => paymentView() === "ebooks"),
     [showStore, setShowStore] = useState(false),
-    [accountView, setAccountView] = useState(() => new URLSearchParams(window.location.search).get("payment") === "vnpay" ? "orders" : "profile"),
+    [accountView, setAccountView] = useState(() => paymentView() || "profile"),
     [activePage, setActivePage] = useState("dashboard");
   const [focusedOrderId, setFocusedOrderId] = useState(null);
   const [focusedBookId, setFocusedBookId] = useState(null);
+  const [ebookBookId, setEbookBookId] = useState(() => paymentView() === "ebooks"
+    ? Number(new URLSearchParams(window.location.search).get("ebook_id")) || null : null);
+  const [ebookReturn, setEbookReturn] = useState(() => paymentView() === "ebooks"
+    ? new URLSearchParams(window.location.search).get("reference") : null);
+  const [editedEbook, setEditedEbook] = useState(null);
   const productSelection = useBulkSelection(books, JSON.stringify([page, search, cat, activePage]));
   const openCustomerOrder = (id) => { setFocusedOrderId({id,version:Date.now()}); setShowStore(false); setAccountView("orders"); };
   const openWishlist = () => { setShowStore(false); setAccountView("wishlist"); };
+  function openEbooks(bookId = null) {
+    setEbookBookId(bookId);
+    setEbookReturn(null);
+    if (!user) {
+      setShowAuth(true);
+      return;
+    }
+    setShowStore(false);
+    setAccountView("ebooks");
+  }
   const logout = useCallback(() => {
       const refreshToken = localStorage.getItem(REFRESH_KEY);
       if (refreshToken)
@@ -139,6 +163,9 @@ export default function App() {
       T("");
       U(null);
       setCatalogManager(null);
+      setEditedEbook(null);
+      setEbookBookId(null);
+      setEbookReturn(null);
       setActivePage("products");
       B([]);
     }, []),
@@ -165,9 +192,14 @@ export default function App() {
     T(accessToken);
     U(d.data.user);
     if (d.data.user?.role === "customer") {
-      const returningPayment = new URLSearchParams(window.location.search).get("payment") === "vnpay";
-      setAccountView(returningPayment ? "orders" : "profile");
-      setShowStore(!returningPayment);
+      const view = paymentView() || (ebookBookId ? "ebooks" : null);
+      if (paymentView() === "ebooks") {
+        const params = new URLSearchParams(window.location.search);
+        setEbookBookId(Number(params.get("ebook_id")) || null);
+        setEbookReturn(params.get("reference"));
+      }
+      setAccountView(view || "profile");
+      setShowStore(!view);
     } else {
       setShowStore(false);
     }
@@ -190,7 +222,7 @@ export default function App() {
         if (!["admin", "customer"].includes(d.data?.role)) throw Error();
         U(d.data);
         T(localStorage.getItem(KEY) || token);
-        if (d.data.role === "customer") setShowStore(true);
+        if (d.data.role === "customer" && !user) setShowStore(!paymentView() && !ebookBookId);
       })
       .catch(() => live && logout())
       .finally(() => live && C(false));
@@ -331,17 +363,19 @@ export default function App() {
           onRegister={register}
           onResendRegistration={resendRegistration}
           onVerifyRegistration={verifyRegistration}
-          onBack={() => setShowAuth(false)}
+          onBack={() => { setShowAuth(false); if (!paymentView()) setEbookBookId(null); }}
         />
         {toast && <div className="toast">{t(toast)}</div>}
       </>
     ) : (
-      <Storefront onLogin={() => setShowAuth(true)} />
+      <Storefront onLogin={() => setShowAuth(true)} onOpenEbook={openEbooks} />
     );
   if (user.role === "customer" && showStore)
     return (
       <Storefront
         focusBookId={focusedBookId} onWishlist={openWishlist} onOpenOrder={openCustomerOrder}
+        onOpenEbook={openEbooks}
+        onViewEbooks={() => openEbooks()}
         accountLabel="Tài khoản của tôi"
         token={token}
         user={user}
@@ -364,13 +398,13 @@ export default function App() {
     return (
       <main className="account-page">
         <header className="account-top">
-          <button type="button" className="brand account-home" onClick={() => setShowStore(true)} aria-label={t("Về cửa hàng")}>
+          <button type="button" className="brand border-0 bg-transparent p-0 text-left text-inherit" onClick={() => setShowStore(true)} aria-label={t("Về cửa hàng")}>
             <i>
               <BookOpen />
             </i>{" "}
             m&#x1ED9;c<span>.</span>
           </button>
-          <span className="customer-top-actions">
+          <span className="customer-top-actions flex items-center gap-[12px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:justify-end">
             <button
               className="secondary"
               onClick={() => setAccountView("orders")}
@@ -384,13 +418,16 @@ export default function App() {
               {t("Hồ sơ")}
             </button>
             <CustomerActivityNav token={token} onOpenOrder={openCustomerOrder} onWishlist={openWishlist} />
+            <button type="button" className="secondary" onClick={() => openEbooks()}>{t("Tủ sách điện tử")}</button>
              {user.full_name} · {t("Khách hàng")}
           </span>
         </header>
-        <div className="account-content">
+        <div className="mx-auto my-[36px] w-[min(100%_-_32px,980px)] pb-[90px] [@media(max-width:620px)]:my-[18px] [@media(max-width:620px)]:w-[calc(100%_-_20px)]">
           {accountView === "orders" ? (
             <CustomerOrders token={token} focusOrderId={focusedOrderId} />
-          ) : accountView === "wishlist" ? <WishlistPage token={token} onOpenBook={(id) => {setFocusedBookId(id);setShowStore(true);}} /> : (
+          ) : accountView === "wishlist" ? <WishlistPage token={token} onOpenBook={(id) => {setFocusedBookId(id);setShowStore(true);}} />
+          : accountView === "ebooks" ? <EbookLibrary token={token} bookId={ebookBookId} returnReference={ebookReturn}
+            onOpen={openEbooks} onBack={() => openEbooks()} /> : (
             <CustomerProfile
               token={token}
               user={user}
@@ -536,7 +573,7 @@ export default function App() {
         />
       )}
       {mobile && <button className="scrim" onClick={() => H(false)} />}
-      <main className={activePage === "products" ? "main" : "main admin-main-hidden"}>
+      <main className={activePage === "products" ? "main" : "main hidden!"}>
         <header className="topbar">
           <button className="mobile icon" onClick={() => H(true)}>
             <Menu />
@@ -738,6 +775,12 @@ export default function App() {
                             >
                               <PackagePlus />
                             </button>
+                            <button type="button" className="icon" disabled={busy}
+                              onClick={() => { setEditedEbook(b); setActivePage("ebook-editor"); }}
+                              title={t("Quản lý sách điện tử")}
+                              aria-label={`${t("Quản lý sách điện tử")} ${b.title}`}>
+                              <BookOpen />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -777,6 +820,8 @@ export default function App() {
           </footer>
         </div>
       </main>
+      {activePage === "ebook-editor" && editedEbook && <EbookEditor key={editedEbook.id} book={editedEbook} token={token}
+        onClose={() => { setEditedEbook(null); setActivePage("products"); }} />}
       {activePage === "book-import" && <BookExcelImport token={token} onClose={() => setActivePage("products")} onComplete={async () => { await load(); const categories = await api("/admin/categories", {token}); G(categories.data || []); }} />}
       {dialog && activePage === "book-editor" && (
         <Editor

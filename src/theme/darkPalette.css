@@ -6,10 +6,6 @@ html[data-theme="dark"] .admin-page-panel {
 html[data-theme="dark"] .admin-page-card {
   box-shadow: 0 8px 28px #00000008
 }
-html[data-theme="dark"] body {
-  background: #17141e;
-  color: #eee6f6
-}
 html[data-theme="dark"] .brand > span {
   color: #ac9aea
 }
@@ -2211,14 +2207,6 @@ html[data-theme="dark"] .mp-search-submit {
 html[data-theme="dark"] .mp-search-clear {
   color: #bcb1c9
 }
-html[data-theme="dark"] .marketplace .header-display-button {
-  background: #231e2c;
-  color: #eee6f6
-}
-html[data-theme="dark"] .marketplace .header-display-button:hover {
-  border-color: #483d57;
-  background: #2a1e38
-}
 html[data-theme="dark"] .mp-header-action {
   color: #eee6f6
 }
@@ -3231,6 +3219,7 @@ html[data-theme="dark"] .checkout-promo-list article b {color:#eee6f6
 }
 html[data-theme="dark"] .checkout-promo-list article small {color:#bcb1c9
 }
+/* tailwind.css */
 /* theme.css */
 html[data-theme="dark"] {
   --theme-border:#483d57;

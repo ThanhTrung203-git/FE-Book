@@ -10,6 +10,7 @@ import { useLanguage } from "../shared/i18n.jsx";
 import StatusDropdown from "./StatusDropdown.jsx";
 import { getOrderDelivery } from "./orderDelivery.js";
 import { getOrderTotal } from "./orderTotals.js";
+import { bookFormat, bookFormatLabel, cartKey } from "../shared/bookFormats.js";
 
 const STATUSES = {
   pending: "Chờ xác nhận",
@@ -30,8 +31,8 @@ const NEXT = {
 
 function OrderItems({ items = [] }) {
   const { t, money } = useLanguage();
-  return <ul className="order-items">{items.map((item) => <li key={item.id || `${item.book_id}-${item.book_title}`}>
-    <span>{item.book_title} <small>{t("×")} {item.quantity}</small></span>
+  return <ul className="order-items">{items.map((item) => <li key={item.id || cartKey(item)}>
+    <span>{item.book_title} <small>{t("×")} {item.quantity} · {t(bookFormatLabel(bookFormat(item)))}</small></span>
     <b>{money(item.unit_price * item.quantity)}</b>
   </li>)}</ul>;
 }
@@ -48,6 +49,7 @@ function OrderPayment({ order }) {
 
 function OrderDeliveryEstimate({ order }) {
   const { t, language } = useLanguage();
+  if (order.requires_shipping === false) return null;
   const delivery = getOrderDelivery(order);
   const messages = {
     pending: "Ngày giao dự kiến sẽ có khi cửa hàng bắt đầu chuẩn bị đơn.",
@@ -244,9 +246,11 @@ export function CustomerOrders({ token, focusOrderId }) {
       : orders.length === 0 ? <div className="order-empty"><PackageCheck /><b>{t(hasFilters ? "Không có đơn hàng phù hợp" : "Bạn chưa có đơn hàng")}</b><span>{t(hasFilters ? "Thử thay đổi hoặc xóa bộ lọc." : "Thêm sách vào giỏ để bắt đầu đặt hàng.")}</span>{hasFilters && <button className="secondary" onClick={resetFilters}>{t("Xóa bộ lọc")}</button>}</div>
         : <div className="order-list">{orders.map(order => <article className="order-card customer-order-card" key={order.id}>
           <div className="order-card-head"><div><small>{t("MÃ ĐƠN")}</small><b>{order.order_code}</b><span>{dateTime(order.created_at)}</span></div><span className={`order-status status-${order.status}`}>{t("Trạng thái đơn:")} {t(STATUSES[order.status] || order.status)}</span></div>
-          <OrderProgress order={order} />
+          {order.requires_shipping !== false && <OrderProgress order={order} />}
           <div className="order-summary"><span>{order.items?.length || 0} {t("loại sách")} · {order.items?.reduce((sum, item) => sum + Number(item.quantity), 0) || 0} {t("cuốn")}</span><b>{money(getOrderTotal(order))}</b></div>
-          <div className="order-shipment"><Truck size={15} /><span>{order.ghn_order_code ? `${t("Mã vận đơn GHN:")} ${order.ghn_order_code}` : t("Vận đơn: chưa có")}</span><b>{t(order.ghn_status || "Chưa cập nhật")}</b></div>
+          {order.requires_shipping !== false && <div className="order-shipment"><Truck size={15} /><span>{order.ghn_order_code ? `${t("Mã vận đơn GHN:")} ${order.ghn_order_code}` : t("Vận đơn: chưa có")}</span><b>{t(order.ghn_status || "Chưa cập nhật")}</b></div>}
+          {order.payment_status === "paid" && order.items?.some(item => bookFormat(item) !== "paper") &&
+            <p>{t("Ebook đã có trong Tủ sách điện tử.")}</p>}
           <OrderPayment order={order} />
           <PaymentDeadline order={order} />
           {order.payment_method === "vnpay" && order.status !== "cancelled" && order.payment_status !== "paid" && <div className="order-vnpay-actions">
@@ -327,6 +331,7 @@ export function AdminOrders({ token, onClose, notify }) {
       run:order=>api("/admin/orders/"+order.id+"/status",{method:"PATCH",token,body:JSON.stringify({status})}),
     })),
     {id:"create_shipment",label:"Tạo vận đơn cho các đơn đã chọn",check:order=>{
+      if(order.requires_shipping===false)return "Đơn Ebook không có phí giao hàng.";
       if(order.ghn_order_code)return "Đơn đã có vận đơn";
       if(["cancelled","delivered"].includes(order.status))return "Đơn hàng đã kết thúc";
       if(order.payment_method==="vnpay"&&order.payment_status!=="paid")return "Đơn VNPAY chưa thanh toán thành công";
@@ -381,7 +386,7 @@ export function AdminOrders({ token, onClose, notify }) {
                   value, label: t(STATUSES[value] || value),
                   tone: value === "delivered" ? "green" : value === "cancelled" ? "red" : "purple",
                 }))} />
-              {!order.ghn_order_code && (order.payment_method !== "vnpay" || order.payment_status === "paid") && !["cancelled", "delivered"].includes(order.status) && <button className="secondary" disabled={Boolean(busy)||bulkBusy} onClick={() => mutate(order, "create")}><PackageCheck size={15} /> {t("Tạo vận đơn")}</button>}
+              {order.requires_shipping !== false && !order.ghn_order_code && (order.payment_method !== "vnpay" || order.payment_status === "paid") && !["cancelled", "delivered"].includes(order.status) && <button className="secondary" disabled={Boolean(busy)||bulkBusy} onClick={() => mutate(order, "create")}><PackageCheck size={15} /> {t("Tạo vận đơn")}</button>}
               {order.ghn_order_code && <><span className="ghn-code"><Truck size={14} /> {order.ghn_order_code} · {t(order.ghn_status || "chưa cập nhật")}</span><button className="secondary" disabled={Boolean(busy)||bulkBusy} onClick={() => mutate(order, "sync")}><RefreshCw size={14} /> {t("Đồng bộ GHN")}</button></>}
               <button className="order-toggle" onClick={() => setExpanded(expanded === order.id ? null : order.id)}>{expanded === order.id ? t("Thu gọn") : t("Chi tiết")}</button>
             </div>

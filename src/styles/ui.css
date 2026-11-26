@@ -1,3 +1,5 @@
+@reference "../tailwind.css";
+
 .language-toggle {
   display: inline-flex;
   align-items: center;
@@ -17,21 +19,13 @@
   background: #eee8fc;
 }
 .admin-top-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  @apply flex items-center gap-[14px];
 }
 .auth-system-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  @apply flex flex-wrap items-center gap-[8px];
 }
 .auth-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  @apply ml-auto flex items-center gap-[8px];
 }
 .status-dropdown-trigger {
   --status-color: #7354ca;
@@ -259,9 +253,5 @@
     flex-wrap: wrap;
     gap: 10px;
     padding-block: 12px;
-  }
-  .customer-top-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
   }
 }

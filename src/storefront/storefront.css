@@ -141,30 +141,6 @@
   flex-wrap: nowrap;
   margin: 0;
 }
-.marketplace .header-display-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.marketplace .header-display-button {
-  min-width: 38px;
-  height: 38px;
-  padding: 0 8px;
-  border-color: var(--mp-border);
-  background: #fff;
-  color: #655a70;
-  transition: background .18s ease, color .18s ease, border-color .18s ease;
-}
-.marketplace .header-display-button:hover {
-  border-color: #cdb9e8;
-  background: #f5f0fb;
-  color: var(--mp-purple);
-}
-.marketplace .language-icon-button span {
-  font-size: 10px;
-  font-weight: 700;
-}
 .mp-header-action {
   position: relative;
   display: flex;
@@ -1485,8 +1461,6 @@
     grid-column: 2;
     gap: 8px;
   }
-  .marketplace .header-display-controls { gap: 4px; }
-  .marketplace .header-display-button { min-width: 32px; height: 32px; padding-inline: 6px; }
   .mp-header-action {
     max-width: 54px;
     font-size: 7px;
@@ -1909,11 +1883,6 @@
 .mp-price-values > span:last-child { text-align: right; }
 .mp-price-values strong { color: var(--theme-text); font-size: 11px; font-weight: 600; }
 .mp-price-hint { display: block; margin-top: 12px; color: var(--theme-muted); font-size: 10px; line-height: 1.6; }
-.mp-search-dropdown {
-  max-height: min(60vh, 460px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 .mp-search-dropdown > [role="group"] + [role="group"] {
   margin-top: 10px;
   padding-top: 10px;

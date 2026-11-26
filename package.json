@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
+    "test": "node --test",
     "preview": "vite preview",
     "theme:generate": "node scripts/generate-dark-theme.mjs",
     "prebuild": "npm run theme:generate",
@@ -17,8 +18,10 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "postcss": "^8.5.32",
+    "tailwindcss": "^4.3.5",
     "vite": "^6.0.7"
   }
 }
