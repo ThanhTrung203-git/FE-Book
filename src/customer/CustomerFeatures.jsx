@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, Heart, Star, X, LoaderCircle, Clock3, CheckCheck } from "lucide-react";
 import { api } from "../shared/api.js";
 import { useLanguage } from "../shared/i18n.jsx";
+import { RETURN_STATUS } from "../orders/OrderReturns.jsx";
 import "./customerFeatures.css";
 
-const EVENT_LABELS = { order_created:"Đặt đơn", order_status:"Cập nhật đơn hàng", payment_paid:"Thanh toán thành công", payment_failed:"Thanh toán chưa thành công", payment_review:"Thanh toán cần đối soát", payment_expired:"Hết hạn thanh toán", expiry_review:"Chờ đối soát thanh toán", shipment_created:"Đã tạo vận đơn", shipping_status:"Cập nhật vận chuyển" };
+const EVENT_LABELS = { order_created:"Đặt đơn", order_status:"Cập nhật đơn hàng", payment_paid:"Thanh toán thành công", payment_failed:"Thanh toán chưa thành công", payment_review:"Thanh toán cần đối soát", payment_expired:"Hết hạn thanh toán", expiry_review:"Chờ đối soát thanh toán", shipment_created:"Đã tạo vận đơn", shipping_status:"Cập nhật vận chuyển", return_requested:"Đã gửi yêu cầu đổi trả", return_status:"Yêu cầu đổi trả được cập nhật" };
 const SOURCES = {customer:"Khách hàng",admin:"Cửa hàng",system:"Hệ thống",ghn:"GHN",vnpay:"VNPAY"};
 const STATES = {pending:"Chờ xác nhận",confirmed:"Đã xác nhận",processing:"Đang chuẩn bị",shipped:"Đang giao",delivered:"Đã giao",cancelled:"Đã hủy",paid:"Đã thanh toán",failed:"Thanh toán chưa thành công",expired:"Hết hạn thanh toán",refund_required:"Cần xử lý hoàn tiền",review_required:"Cần đối soát thanh toán"};
 
@@ -34,7 +35,10 @@ export function OrderHistory({order,token,admin=false}) {
  const load=useCallback(async()=>{try{const result=await api((admin?"/admin/orders/":"/orders/")+order.id+"/history",{token});setRows(result.data);setError("");}catch(e){setError(e.message);}},[order.id,token,admin]);
  useEffect(()=>{load();const timer=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return()=>clearInterval(timer);},[load,order.status,order.payment_status,order.ghn_status]);
  return <section className="order-history"><h4><Clock3 size={15}/>{t("Lịch sử đơn hàng")}</h4>{error&&<p className="order-error">{t(error)}</p>}
-  {rows.length?<ol>{rows.map(row=><li key={row.id}><div><b>{t(EVENT_LABELS[row.event_type]||row.event_type)}</b><small>{t(SOURCES[row.source]||row.source)} · {dateTime(row.created_at)}</small></div>{row.to_status&&<span>{row.from_status? t(STATES[row.from_status]||row.from_status)+" → ":""}{t(STATES[row.to_status]||row.to_status)}</span>}{row.detail&&<p>{t(row.detail)}</p>}</li>)}</ol>:!error&&<p>{t("Chưa có sự kiện lịch sử.")}</p>}
+  {rows.length?<ol>{rows.map(row=>{
+    const states=row.event_type==="return_status"?RETURN_STATUS:STATES;
+    return <li key={row.id}><div><b>{t(EVENT_LABELS[row.event_type]||row.event_type)}</b><small>{t(SOURCES[row.source]||row.source)} · {dateTime(row.created_at)}</small></div>{row.to_status&&<span>{row.from_status? t(states[row.from_status]||row.from_status)+" → ":""}{t(states[row.to_status]||row.to_status)}</span>}{row.detail&&<p>{t(row.detail)}</p>}</li>;
+  })}</ol>:!error&&<p>{t("Chưa có sự kiện lịch sử.")}</p>}
  </section>;
 }
 

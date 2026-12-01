@@ -12,6 +12,9 @@ export default function EbookContentEditor({ path, token, pageCount, busy, perfo
   const [result, setResult] = useState(null);
   const [file, setFile] = useState(null);
   const [replace, setReplace] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [importedPages, setImportedPages] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const fileInput = useRef(null);
   const lastPage = Math.min(pageCount + 1, MAX_PAGES);
@@ -50,20 +53,45 @@ export default function EbookContentEditor({ path, token, pageCount, busy, perfo
     event.preventDefault();
     if (!file || busy || (pageCount > 0 && !replace)) return;
     perform(async () => {
-      if (file.size > MAX_EPUB_BYTES) throw new Error("File EPUB tối đa 16 MB.");
-      const form = new FormData();
-      form.append("file", file);
-      form.append("replace", String(replace));
-      form.append("expectedPageCount", String(pageCount));
-      const { data } = await api(`${path}/import-epub`, { method: "POST", token, body: form });
-      onSaved({ pageCount: Number(data.page_count), imported: true, message: "Đã nhập Ebook từ file EPUB." });
-      setPage(1);
-      setResult(null);
-      setRefresh(value => value + 1);
-      setFile(null);
-      setReplace(false);
-      if (fileInput.current) fileInput.current.value = "";
+      setImporting(true);
+      setImportError("");
+      setImportedPages(null);
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("replace", String(replace));
+        form.append("expectedPageCount", String(pageCount));
+        const { data } = await api(`${path}/import-epub`, { method: "POST", token, body: form });
+        const count = Number(data.page_count);
+        onSaved({ pageCount: count, imported: true, message: "Đã nhập Ebook từ file EPUB." });
+        setImportedPages(count);
+        setPage(1);
+        setResult(null);
+        setRefresh(value => value + 1);
+        setFile(null);
+        setReplace(false);
+        if (fileInput.current) fileInput.current.value = "";
+      } catch (error) {
+        setImportError(error.message);
+      } finally {
+        setImporting(false);
+      }
     });
+  }
+
+  function selectFile(event) {
+    const input = event.currentTarget;
+    const selected = input.files?.[0] ?? null;
+    setImportedPages(null);
+    if (selected && (!/\.epub$/i.test(selected.name) || selected.size > MAX_EPUB_BYTES || selected.size === 0)) {
+      setImportError(!/\.epub$/i.test(selected.name) ? "Chỉ nhận file .epub."
+        : selected.size === 0 ? "File EPUB trống." : "File EPUB tối đa 16 MB.");
+      setFile(null);
+      input.value = "";
+      return;
+    }
+    setImportError("");
+    setFile(selected);
   }
 
   return <div className="mt-6 grid gap-6">
@@ -74,14 +102,21 @@ export default function EbookContentEditor({ path, token, pageCount, busy, perfo
         <label className="grid justify-items-start gap-2">
           {t("File bản thảo EPUB")}
           <input ref={fileInput} type="file" accept=".epub,application/epub+zip" required disabled={busy}
-            onChange={event => setFile(event.target.files?.[0] ?? null)} />
+            onChange={selectFile} />
         </label>
         {pageCount > 0 && <label className="flex items-center gap-2">
           <input type="checkbox" checked={replace} disabled={busy} onChange={event => setReplace(event.target.checked)} />
           {t("Thay thế toàn bộ nội dung Ebook hiện có")}
         </label>}
+        {file && pageCount > 0 && !replace && <small>
+          {t("Ebook đã có {count} trang. Hãy xác nhận thay thế để nhập file mới.", { count: pageCount })}
+        </small>}
+        {importError && <p className="order-message order-error m-0" role="alert">{t(importError)}</p>}
+        {importedPages !== null && <p className="m-0" role="status">
+          {t("Đã nhập {count} trang từ EPUB.", { count: importedPages })}
+        </p>}
         <button type="submit" className="primary justify-self-start" disabled={busy || !file || (pageCount > 0 && !replace)}>
-          {t("Nhập EPUB")}
+          {t(importing ? "Đang nhập EPUB…" : "Nhập EPUB")}
         </button>
       </form>
     </section>

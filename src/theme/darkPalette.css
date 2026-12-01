@@ -1731,6 +1731,7 @@ html[data-theme="dark"] .admin-order-time-note { color:#c7afd4
 }
 html[data-theme="dark"] .admin-order-time-note span { color:#bcb1c9
 }
+/* orders/orderReturns.css */
 /* shared/bulkActions.css */
 html[data-theme="dark"] .bulk-panel { border:1px solid #4c3d57; background:#2b1e38; color:#bcb1c9
 }
@@ -2501,6 +2502,9 @@ html[data-theme="dark"] .mp-about-leaf {
 }
 html[data-theme="dark"] .marketplace .store-footer {
   border-top: 1px solid #4a3d57
+}
+html[data-theme="dark"] .mp-chat-link {
+  box-shadow: 0 3px 12px #00000033
 }
 html[data-theme="dark"] .mp-back-top {
   color: #c6afd4;

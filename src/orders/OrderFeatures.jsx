@@ -10,6 +10,7 @@ import { useLanguage } from "../shared/i18n.jsx";
 import StatusDropdown from "./StatusDropdown.jsx";
 import { getOrderDelivery } from "./orderDelivery.js";
 import { getOrderTotal } from "./orderTotals.js";
+import { AdminOrderReturns, CustomerOrderReturns } from "./OrderReturns.jsx";
 import { bookFormat, bookFormatLabel, cartKey } from "../shared/bookFormats.js";
 
 const STATUSES = {
@@ -260,6 +261,7 @@ export function CustomerOrders({ token, focusOrderId }) {
           <OrderDeliveryEstimate order={order} />
           {expanded === order.id && <div className="order-expanded"><OrderItems items={order.items} /><div><b>{t("Người nhận:")}</b> {order.recipient_name} · {order.recipient_phone}</div><div><b>{t("Địa chỉ:")}</b> {order.shipping_address}</div>{(order.promotion_usages || []).map(use => <div key={use.promotion_id}><b>{use.code_snapshot}</b> · {use.name_snapshot} · -{money(use.discount_amount)}</div>)}<OrderPriceSummary order={order} /><OrderHistory order={order} token={token} /></div>}
           <button className="order-toggle" onClick={() => setExpanded(expanded === order.id ? null : order.id)}>{expanded === order.id ? t("Thu gọn") : t("Xem chi tiết")}</button>
+          <CustomerOrderReturns order={order} token={token} />
         </article>)}</div>}
     {!loading && meta.total > 10 && <div className="store-pagination"><span>{t("Trang ")}{page} / {pages}</span><div><button aria-label={t("Trang trước")} disabled={page <= 1} onClick={() => setPage(value => value - 1)}><ArrowLeft size={16} /></button><button aria-label={t("Trang sau")} disabled={page >= pages} onClick={() => setPage(value => value + 1)}><ArrowRight size={16} /></button></div></div>}
   </section>;
@@ -267,6 +269,7 @@ export function CustomerOrders({ token, focusOrderId }) {
 
 export function AdminOrders({ token, onClose, notify }) {
   const { t, money, dateTime } = useLanguage();
+  const [showReturns, setShowReturns] = useState(false);
   const [orders, setOrders] = useState([]);
   const [meta, setMeta] = useState({ page: 1, limit: 20, total: 0 });
   const [page, setPage] = useState(1);
@@ -343,6 +346,14 @@ export function AdminOrders({ token, onClose, notify }) {
   return <div className="admin-page-panel">
     <section className="admin-orders admin-page-card" aria-labelledby="admin-orders-title">
       <header className="admin-orders-heading"><div><span className="store-kicker">{t("TRUNG TÂM ĐIỀU HÀNH")}</span><h2 id="admin-orders-title">{t("Quản lý đơn hàng")}</h2><p>{meta.total} {t("đơn hàng trong cửa hàng.")}</p></div><button className="icon" onClick={onClose} aria-label={t("Đóng")}><X /></button></header>
+      <div className="return-navigation">
+        <button type="button" className={showReturns ? "secondary" : "primary"} aria-pressed={!showReturns}
+          onClick={() => setShowReturns(false)}>{t("Danh sách đơn hàng")}</button>
+        <button type="button" className={showReturns ? "primary" : "secondary"} aria-pressed={showReturns}
+          disabled={Boolean(busy) || bulkBusy} onClick={() => setShowReturns(true)}>{t("Yêu cầu đổi trả")}</button>
+      </div>
+      {showReturns && <AdminOrderReturns token={token} />}
+      <div hidden={showReturns}>
       <div className="admin-order-toolbar admin-order-time-filters">
         <label>{t("Lọc trạng thái")}<select disabled={Boolean(busy)||bulkBusy} value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setPage(1);}}>
           <option value="">{t("Tất cả đơn hàng")}</option>{Object.entries(STATUSES).map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}
@@ -396,6 +407,7 @@ export function AdminOrders({ token, onClose, notify }) {
           {expanded === order.id && <div className="order-expanded"><OrderItems items={order.items} /><div><b>{t("Địa chỉ:")}</b> {order.shipping_address}</div>{(order.promotion_usages || []).map((use) => <div key={use.promotion_id}><b>{use.code_snapshot}</b> · {use.name_snapshot} · -{money(use.discount_amount)}</div>)}<OrderPriceSummary order={order} /><OrderHistory order={order} token={token} admin /></div>}
           </article>)}</div>}
       {!loading && meta.total > 20 && <div className="store-pagination"><span>{t("Trang ")}{page} / {pages}</span><div><button aria-label={t("Trang trước")} disabled={page <= 1||Boolean(busy)||bulkBusy} onClick={() => setPage((value) => value - 1)}><ArrowLeft size={16} /></button><button aria-label={t("Trang sau")} disabled={page >= pages||Boolean(busy)||bulkBusy} onClick={() => setPage((value) => value + 1)}><ArrowRight size={16} /></button></div></div>}
+      </div>
     </section>
   </div>;
 }

@@ -1,9 +1,9 @@
 import PriceRangeFilter, { priceRangeLabel } from "./PriceRangeFilter.jsx";
 import StoreSearch from "./StoreSearch.jsx";
+import StorefrontQuickLinks from "./StorefrontQuickLinks.jsx";
 import { BookEngagement, CustomerActivityNav } from "../customer/CustomerFeatures.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -693,7 +693,7 @@ export default function Storefront({
             onClear={() => { setSearchInput(''); setSearch(''); setPage(1); }}
             featured={featured} onBook={showDetails} onCategory={chooseSuggestedCategory} />
           <div className="store-header-actions mp-header-actions">
-
+            {token && user?.role === "customer" && <CustomerActivityNav token={token} onOpenOrder={onOpenOrder} onWishlist={onWishlist} />}
             {token && user?.role === "customer" ? (
               <div
                 className={`mp-account-menu ${accountMenuOpen ? "is-open" : ""}`}
@@ -757,7 +757,6 @@ export default function Storefront({
                 <span>{t(accountLabel)}</span>
               </button>
             )}
-            {token && user?.role === "customer" && <CustomerActivityNav token={token} onOpenOrder={onOpenOrder} onWishlist={onWishlist} />}
             {token && user?.role === "customer" && (
               <button
                 className="mp-header-action mp-orders"
@@ -1269,9 +1268,7 @@ export default function Storefront({
       <footer className="store-footer">
         <span>© 2026 Mộc Bookstore · {t("Đọc chậm. Sống sâu.")}</span>
       </footer>
-      <a className="mp-back-top" href="#top" aria-label={t("Về đầu trang")}>
-        <ArrowDown size={18} />
-      </a>
+      <StorefrontQuickLinks />
       {selectedBook && (
         <BookDetails
           key={selectedBook.id}

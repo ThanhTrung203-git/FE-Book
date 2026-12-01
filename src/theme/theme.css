@@ -28,7 +28,6 @@ html[data-theme="dark"] .dashboard-chart-scroll svg text { fill:var(--theme-mute
 .mp-footer { padding-bottom:90px; }
 .cart-panel,.checkout-panel { padding-bottom:80px; }
 .toast { bottom:calc(82px + env(safe-area-inset-bottom)); }
-.mp-back-top { bottom:calc(82px + env(safe-area-inset-bottom)); }
 
 html[data-theme="dark"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="submit"]):not([type="button"]),select,textarea) {
   background-color:var(--theme-surface);

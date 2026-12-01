@@ -23,6 +23,10 @@ Chỉnh quy tắc màu tại scripts/theme-colors.mjs hoặc stylesheet trong sr
 Lệnh npm run dev và npm run build tự tạo bảng màu trước khi chạy.
 src/theme/theme.css chứa cụm điều khiển và các chi tiết bổ sung theo giao diện.
 
+## Liên hệ qua Zalo và Messenger
+
+Điền link nhận tin nhắn của cửa hàng vào `VITE_ZALO_URL` và `VITE_MESSENGER_URL` trong `.env` hoặc `.env.local`. Sau khi sửa, khởi động lại Vite khi chạy local hoặc build lại khi triển khai. Mỗi nút sẽ xuất hiện ở góc dưới bên phải trang cửa hàng khi có link tương ứng.
+
 ## Cấu trúc mã nguồn
 
 - `src/admin`: dashboard và quản lý khuyến mãi.
