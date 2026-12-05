@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, BookOpen, ShieldCheck, Store, TriangleAlert } from "lucide-react";
 import { useLanguage } from "../shared/i18n.jsx";
+import { PasswordResetForm } from "./PasswordResetForm.jsx";
+import { PasswordInput } from "./PasswordInput.jsx";
 
 export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRegistration, onBack }) {
   const { t } = useLanguage();
@@ -98,11 +100,19 @@ export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRe
             <ShieldCheck />
           </i>
           <small className="purple">
-            {mode === "register"
+            {mode === "reset" ? t("BẢO MẬT TÀI KHOẢN") : mode === "register"
               ? t("TẠO TÀI KHOẢN KHÁCH HÀNG")
               : t("CHÀO MỪNG TRỞ LẠI")}
           </small>
-          <h2>{mode === "register" ? t("Đăng ký") : t("Đăng nhập")}</h2>
+          <h2>{t(mode === "reset" ? "Quên mật khẩu" : mode === "register" ? "Đăng ký" : "Đăng nhập")}</h2>
+          {mode === "reset" ? (
+            <PasswordResetForm initialEmail={form.email} onBack={() => setMode("login")}
+              onDone={(email) => {
+                setForm((old) => ({ ...old, email, password: "" }));
+                setMode("login");
+                setMessage("Đã đổi mật khẩu. Bạn có thể đăng nhập bằng mật khẩu mới.");
+              }} />
+          ) : <>
           {mode === "login" && (
             <div className="auth-switch">
               <button
@@ -173,9 +183,9 @@ export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRe
             ) : (
               <>
                 <label htmlFor="auth-password">{t("Mật khẩu")}</label>
-                <input
+                <PasswordInput
+                  key={mode}
                   id="auth-password"
-                  type="password"
                   minLength={mode === "register" ? 8 : undefined}
                   maxLength="200"
                   autoComplete={mode === "register" ? "new-password" : "current-password"}
@@ -208,6 +218,14 @@ export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRe
             )}
           </form>
           <div className="auth-links">
+            {mode === "login" && (
+              <button type="button" disabled={busy} onClick={() => {
+                set("password", "");
+                setError("");
+                setMessage("");
+                setMode("reset");
+              }}><b>{t("Quên mật khẩu?")}</b></button>
+            )}
             {mode === "login" && role === "customer" && (
               <button
                 type="button"
@@ -235,6 +253,7 @@ export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRe
               > {t("Quay lại đăng nhập")} </button>
             )}
           </div>
+          </>}
           <p className="secure">
             <ShieldCheck size={15} /> {t("Thông tin tài khoản được bảo vệ an toàn")} </p>
         </div>

@@ -53,6 +53,7 @@ export async function api(path, options = {}) {
   const isSessionEndpoint = path.startsWith("/auth/login")
     || path.startsWith("/auth/admin/login")
     || path.startsWith("/auth/register")
+    || path.startsWith("/auth/password-reset/")
     || path.startsWith("/auth/refresh")
     || path.startsWith("/auth/logout");
 
