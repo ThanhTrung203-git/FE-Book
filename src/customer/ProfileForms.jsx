@@ -19,13 +19,7 @@ const emptyCustomer = (fullName = "") => ({
   shipping_district_name: "",
   shipping_is_new_to_address: true,
 });
-const emptyAdmin = () => ({
-  ...emptyCustomer(),
-  loyalty_points: 0,
-  membership_tier: "bronze",
-});
-
-function fromProfile(profile, admin = false, fallbackName = "") {
+function fromProfile(profile, fallbackName = "") {
   return {
     full_name: profile.full_name ?? fallbackName,
     phone: profile.phone ?? "",
@@ -42,12 +36,6 @@ function fromProfile(profile, admin = false, fallbackName = "") {
     shipping_is_new_to_address: profile.shipping_is_new_to_address == null
       ? true
       : Boolean(profile.shipping_is_new_to_address),
-    ...(admin
-      ? {
-          loyalty_points: profile.loyalty_points ?? 0,
-          membership_tier: profile.membership_tier || "bronze",
-        }
-      : {}),
   };
 }
 
@@ -61,7 +49,7 @@ function Field({ label, children, className = "" }) {
   );
 }
 
-function PersonalFields({ value, setValue, token, admin = false }) {
+function PersonalFields({ value, setValue, token }) {
   const { t } = useLanguage();
   const set = (key, nextValue) =>
     setValue((current) => ({ ...current, [key]: nextValue }));
@@ -123,31 +111,6 @@ function PersonalFields({ value, setValue, token, admin = false }) {
         prefix="shipping_"
         profile
       />
-      {admin && (
-        <>
-          <Field label={t("Điểm thành viên")}>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={value.loyalty_points}
-              onChange={(event) => set("loyalty_points", event.target.value)}
-              required
-            />
-          </Field>
-          <Field label={t("Hạng thành viên")}>
-            <select
-              value={value.membership_tier}
-              onChange={(event) => set("membership_tier", event.target.value)}
-            >
-              <option value="bronze">{t("Đồng")}</option>
-              <option value="silver">{t("Bạc")}</option>
-              <option value="gold">{t("Vàng")}</option>
-              <option value="platinum">{t("Bạch kim")}</option>
-            </select>
-          </Field>
-        </>
-      )}
     </>
   );
 }
@@ -203,8 +166,8 @@ async function requestProfile(path, token, method = "GET", payload) {
   return data;
 }
 
-function profilePayload(value, admin = false) {
-  const payload = {
+function profilePayload(value) {
+  return {
     full_name: value.full_name.trim(),
     phone: value.phone.trim() || null,
     gender: value.gender,
@@ -217,11 +180,6 @@ function profilePayload(value, admin = false) {
     shipping_district_name: value.shipping_district_name.trim() || null,
     shipping_is_new_to_address: Boolean(value.shipping_is_new_to_address),
   };
-  if (admin) {
-    payload.loyalty_points = Number(value.loyalty_points);
-    payload.membership_tier = value.membership_tier;
-  }
-  return payload;
 }
 
 export function CustomerProfile({ token, user, logout, notify }) {
@@ -239,7 +197,7 @@ export function CustomerProfile({ token, user, logout, notify }) {
       .then((data) => {
         if (active)
           setValue(
-            fromProfile(data.data?.profile || {}, false, user.full_name || ""),
+            fromProfile(data.data?.profile || {}, user.full_name || ""),
           );
       })
       .catch((requestError) => {
@@ -322,9 +280,9 @@ export function CustomerProfile({ token, user, logout, notify }) {
 
 export function AdminProfileEditor({ token, notify }) {
   const { t } = useLanguage();
-  const [id, setId] = useState("");
-  const [value, setValue] = useState(emptyAdmin);
-  const [loadedId, setLoadedId] = useState("");
+  const [email, setEmail] = useState("");
+  const [value, setValue] = useState(emptyCustomer);
+  const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -334,15 +292,15 @@ export function AdminProfileEditor({ token, notify }) {
     event.preventDefault();
     setMessage("");
     setError("");
-    setLoadedId("");
+    setCustomer(null);
     setLoading(true);
     try {
-      const data = await requestProfile(
-        "/admin/users/" + encodeURIComponent(id) + "/profile",
+      const { data } = await requestProfile(
+        "/admin/users/profile?" + new URLSearchParams({ email: email.trim() }),
         token,
       );
-      setValue(fromProfile(data.data?.profile || {}, true));
-      setLoadedId(id);
+      setValue(fromProfile(data.profile));
+      setCustomer({ id: data.profile.user_id, email: data.email });
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -357,16 +315,12 @@ export function AdminProfileEditor({ token, notify }) {
     setBusy(true);
     try {
       await requestProfile(
-        "/admin/users/" + encodeURIComponent(loadedId) + "/profile",
+        "/admin/users/" + encodeURIComponent(customer.id) + "/profile",
         token,
         "PATCH",
-        profilePayload(value, true),
+        profilePayload(value),
       );
-      setMessage(
-        "Đã cập nhật hồ sơ khách hàng #" +
-          loadedId +
-          ".",
-      );
+      setMessage("Đã cập nhật hồ sơ khách hàng.");
       notify(
         "Đã cập nhật hồ sơ khách hàng.",
       );
@@ -380,41 +334,43 @@ export function AdminProfileEditor({ token, notify }) {
   return (
     <ProfileCard
       title={t("Sửa hồ sơ khách hàng")}
-      subtitle={
-        t("Tải hồ sơ theo ID khách hàng rồi cập nhật thông tin.")
-      }
+      subtitle={t("Tìm hồ sơ theo email đăng nhập của khách hàng.")}
       icon={<ShieldCheck />}
     >
       <p className="api-note">
         {
-          t("Admin có thể cập nhật tên, thông tin liên hệ, địa chỉ giao hàng, điểm và hạng thành viên.")
+          t("Admin có thể cập nhật thông tin cá nhân và địa chỉ giao hàng.")
         }
       </p>
       <Feedback message={t(message)} error={t(error)} />
       <form className="profile-form" onSubmit={load}>
-        <Field label={t("ID khách hàng")}>
+        <Field label={t("Email đăng nhập của khách hàng")}>
           <input
-            type="number"
-            min="1"
-            step="1"
-            value={id}
+            type="email"
+            maxLength={254}
+            autoComplete="off"
+            value={email}
+            disabled={loading || busy}
             onChange={(event) => {
-              setId(event.target.value);
-              setLoadedId("");
+              setEmail(event.target.value);
+              setCustomer(null);
+              setMessage("");
+              setError("");
             }}
             required
-            placeholder={t("Ví dụ: 12")}
+            placeholder="khachhang@example.com"
           />
         </Field>
         <div className="profile-actions">
-          <button className="primary" disabled={loading || !id}>
-            {loading ? t("Đang tải...") : t("Tải hồ sơ")}
+          <button className="primary" disabled={loading || busy || !email.trim()}>
+            {loading ? t("Đang tải...") : t("Tìm hồ sơ")}
           </button>
         </div>
       </form>
-      {loadedId && (
+      {customer && (
         <form className="profile-form" onSubmit={submit}>
-          <PersonalFields value={value} setValue={setValue} token={token} admin />
+          <p className="api-note col-span-full">{t("Đang sửa hồ sơ của {email}", { email: customer.email })}</p>
+          <PersonalFields value={value} setValue={setValue} token={token} />
           <div className="profile-actions">
             <button className="primary" disabled={busy}>
               {busy
