@@ -387,7 +387,7 @@ export function AdminOrders({ token, onClose, notify }) {
         : orders.length === 0 ? <div className="order-empty"><PackageCheck /><b>{t(statusFilter||timeUnit?"Không có đơn hàng phù hợp":"Chưa có đơn hàng")}</b></div>
           : <div className="admin-order-list">{orders.map((order) => <article className="order-card" key={order.id}>
             <label className="bulk-row-label"><BulkCheckbox checked={selection.has(order.id)} disabled={Boolean(busy)||bulkBusy} aria-label={t("Chọn {name}",{name:order.order_code})} onChange={()=>selection.toggle(order.id)}/>{t("Chọn đơn hàng")}</label>
-            <div className="order-card-head"><div><small>{t("MÃ ĐƠN")} · {t("KHÁCH")} #{order.user_id}</small><b>{order.order_code}</b><span>{dateTime(order.created_at)} · {order.recipient_name}</span></div><span className={`order-status status-${order.status}`}>{t(STATUSES[order.status] || order.status)}</span></div>
+            <div className="order-card-head"><div><small>{t("MÃ ĐƠN")} · {order.user_id == null ? t("Khách vãng lai") : `${t("KHÁCH")} #${order.user_id}`}</small><b>{order.order_code}</b><span>{dateTime(order.created_at)} · {order.user_id == null ? order.recipient_phone : order.recipient_name}</span></div><span className={`order-status status-${order.status}`}>{t(STATUSES[order.status] || order.status)}</span></div>
             <div className="order-summary"><span>{order.items?.length || 0} {t("loại sách")} · {order.recipient_phone}</span><b>{money(getOrderTotal(order))}</b></div>
             <div className="admin-order-actions">
               <StatusDropdown value={order.status} disabled={Boolean(busy) || bulkBusy || !NEXT[order.status]?.length}

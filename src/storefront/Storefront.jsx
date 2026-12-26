@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { CartPanel, CheckoutModal } from "../orders/OrderCheckout.jsx";
+import { GuestChoice, GuestReceipt } from "../orders/GuestCheckout.jsx";
 import { useLanguage } from "../shared/i18n.jsx";
 import { HeaderDisplayControls } from "../theme/ThemePreferences.jsx";
 import { bookFormat, bookFormatLabel, cartKey } from "../shared/bookFormats.js";
@@ -345,6 +346,7 @@ function ProductCard({ book, onDetails, onAdd, added }) {
 
 export default function Storefront({
   onLogin,
+  onRegister,
   accountLabel = "Đăng nhập",
   token = "",
   user = null,
@@ -416,6 +418,14 @@ export default function Storefront({
   });
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [guestChoice, setGuestChoice] = useState(false);
+  const [receipt, setReceipt] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    if (token || params.get("payment") !== "vnpay") return null;
+    const returnId = Number(params.get("order_id"));
+    const code = sessionStorage.getItem("guest-payment-" + returnId);
+    return code ? { returnId, code } : null;
+  });
   const [cartNotice, setCartNotice] = useState(null);
   const [addedId, setAddedId] = useState(null);
   const addedTimer = useRef(null);
@@ -608,11 +618,6 @@ export default function Storefront({
   function addToCart(book) {
     const format = bookFormat(book);
     if (format !== "ebook" && Number(book.stock_quantity) < 1) return;
-    if (!token) {
-      closeDetails();
-      onLogin?.();
-      return;
-    }
     const existing = cart.find(item => cartKey(item) === cartKey(book));
     const physicalCount = cart.filter(item => item.id === book.id && bookFormat(item) !== "ebook")
       .reduce((sum, item) => sum + item.quantity, 0);
@@ -1289,12 +1294,26 @@ export default function Storefront({
           onCheckout={() => {
             setCartOpen(false);
             if (token) setCheckoutOpen(true);
-            else onLogin?.();
+            else setGuestChoice(true);
           }}
         />
       )}
+      {guestChoice && <GuestChoice digital={cart.some(item => bookFormat(item) !== "paper")}
+        onRegister={onRegister} onLogin={onLogin}
+        onClose={() => { setGuestChoice(false); setCartOpen(true); }}
+        onContinue={() => { setGuestChoice(false); setCheckoutOpen(true); }} />}
+      {receipt && <GuestReceipt receipt={receipt} onClose={() => {
+        if (receipt.returnId) {
+          sessionStorage.removeItem("guest-payment-" + receipt.returnId);
+          const url = new URL(location.href);
+          for (const key of ["payment", "order_id", "result"]) url.searchParams.delete(key);
+          history.replaceState(null, "", url);
+        }
+        setReceipt(null);
+      }} />}
       {checkoutOpen && (
         <CheckoutModal
+          onRegister={onRegister}
           cart={cart}
           token={token}
           user={user}
@@ -1307,6 +1326,16 @@ export default function Storefront({
               // The in-memory cart is still cleared if browser storage is unavailable.
             }
             setCheckoutOpen(false);
+            if (!token) {
+              setCartNotice(null);
+              if (order.guestVnpay && !paymentError) {
+                sessionStorage.setItem("guest-payment-" + order.id, order.order_code);
+              } else {
+                setReceipt({ code: order.order_code, email: order.guestEmail, sent: emailSent,
+                  status: paymentError ? "unpaid" : "cod" });
+              }
+              return;
+            }
             setCartNotice(paymentError ? {
               key: "Đơn hàng {code} đã tạo nhưng chưa tạo được liên kết thanh toán VNPAY. Vào Đơn hàng của tôi để thử lại.",
               params: { code: order?.order_code || "" },

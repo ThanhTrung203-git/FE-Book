@@ -4,9 +4,9 @@ import { useLanguage } from "../shared/i18n.jsx";
 import { PasswordResetForm } from "./PasswordResetForm.jsx";
 import { PasswordInput } from "./PasswordInput.jsx";
 
-export function AuthPage({ onLogin, onRegister, onResendRegistration, onVerifyRegistration, onBack }) {
+export function AuthPage({ initialMode = "login", onLogin, onRegister, onResendRegistration, onVerifyRegistration, onBack }) {
   const { t } = useLanguage();
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState(initialMode);
   const [role, setRole] = useState("customer");
   const [form, setForm] = useState({ full_name: "", email: "", password: "" });
   const [error, setError] = useState("");

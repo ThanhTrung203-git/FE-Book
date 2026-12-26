@@ -4,6 +4,8 @@ import { LoaderCircle, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react"
 import { api } from "../shared/api.js";
 import { useLanguage } from "../shared/i18n.jsx";
 import GhnAddressFields from "../customer/GhnAddressFields.jsx";
+import { GuestReminder } from "./GuestCheckout.jsx";
+import { guestKey } from "./guestCart.js";
 
 
 function promotionErrorText(error, t, money) {
@@ -56,8 +58,12 @@ export function CartPanel({ cart, setCart, token, onClose, onCheckout }) {
   useEffect(() => {
     const items = JSON.parse(itemsJson);
     if (!items.length) return;
+    if (!token && items.some(item => item.book_format !== "paper")) {
+      setCheck({ itemsJson });
+      return;
+    }
     const controller = new AbortController();
-    api("/orders/quote", { method: "POST", token, signal: controller.signal, body: JSON.stringify({ items }) })
+    api(token ? "/orders/quote" : "/guest-orders/quote", { method: "POST", token, signal: controller.signal, body: JSON.stringify({ items }) })
       .then(result => { if (!controller.signal.aborted) setCheck({ itemsJson, quote: result.data }); })
       .catch(error => { if (!controller.signal.aborted) setCheck({ itemsJson, error: error.message }); });
     return () => controller.abort();
@@ -90,7 +96,10 @@ export function CartPanel({ cart, setCart, token, onClose, onCheckout }) {
   </div>;
 }
 
-export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
+export function CheckoutModal({ cart, token, user, onClose, onComplete, onRegister }) {
+  const guest = !token;
+  const endpoint = guest ? "/guest-orders" : "/orders";
+  const [email, setEmail] = useState("");
   const { t, money, dateTime } = useLanguage();
   const ships = cart.some(item => bookFormat(item) !== "ebook");
   const hasDigital = cart.some(item => bookFormat(item) !== "paper");
@@ -99,7 +108,7 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
     to_province_id: null, to_province_name: "", to_ward_code: "", to_ward_name: "",
     to_district_name: "", is_new_to_address: true, payment_method: hasDigital ? "vnpay" : "cod",
   });
-  const [alternateAddress, setAlternateAddress] = useState(false);
+  const [alternateAddress, setAlternateAddress] = useState(guest);
   const alternateAddressRef = useRef(false);
   const [profileAddress, setProfileAddress] = useState({
     recipient_name: user?.full_name || "", recipient_phone: user?.phone || "",
@@ -145,7 +154,7 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
   }
 
   useEffect(() => {
-    if (!ships) return;
+    if (!ships || !token) return;
     let active = true;
     api("/auth/me/profile", { token })
       .then((result) => {
@@ -176,7 +185,7 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
     let active = true;
     if (!cart.length) { setQuote(null); return () => { active = false; }; }
     setQuoteLoading(true);
-    api('/orders/quote', { method: 'POST', token, body: JSON.stringify({ items: JSON.parse(itemKey), order_promotion_code: orderCode.trim() || null }) })
+    api(endpoint + '/quote', { method: 'POST', token, body: JSON.stringify({ items: JSON.parse(itemKey), order_promotion_code: orderCode.trim() || null }) })
       .then((result) => {
         if (!active) return;
         setQuote(result.data);
@@ -193,7 +202,8 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
     setBusy(true); setError(""); setSuccess("");
     if (pendingPaymentOrder) {
       try {
-        const retry = await api(`/orders/${pendingPaymentOrder.id}/payments/vnpay`, { method: "POST", token });
+        const retry = await api(`${endpoint}/${pendingPaymentOrder.id}/payments/vnpay`, { method: "POST", token,
+          body: guest ? JSON.stringify({ guest_key: guestKey() }) : undefined });
         const paymentUrl = retry.data?.payment?.url;
         if (!paymentUrl) throw new Error(t("Backend chưa trả về liên kết thanh toán VNPAY."));
         onComplete(pendingPaymentOrder, pendingPaymentOrder.email_sent);
@@ -206,7 +216,7 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
       return;
     }
     const shipping = activeAddress;
-    if (ships && ![shipping.recipient_name, shipping.recipient_phone].every((value) => String(value || "").trim())) {
+    if (ships && !guest && ![shipping.recipient_name, shipping.recipient_phone].every((value) => String(value || "").trim())) {
       setError(t(alternateAddress ? "Vui lòng nhập người nhận và số điện thoại." : "Vui lòng cập nhật tên và số điện thoại trong hồ sơ trước khi đặt hàng."));
       setBusy(false);
       return;
@@ -220,11 +230,11 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
     }
     const addressParts = [shipping.address_line.trim(), shipping.to_ward_name, !shipping.is_new_to_address && shipping.to_district_name, shipping.to_province_name].filter(Boolean);
     try {
-      const result = await api("/orders", {
+      const result = await api(endpoint, {
         method: "POST", token,
         body: JSON.stringify({
           ...(ships ? {
-            recipient_name: shipping.recipient_name.trim(),
+            ...(guest ? { guest_key: guestKey(), guest_email: email.trim() || null } : { recipient_name: shipping.recipient_name.trim() }),
             recipient_phone: shipping.recipient_phone.trim(),
             shipping_address: addressParts.join(", "),
             to_ward_name: shipping.to_ward_name,
@@ -237,6 +247,10 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
           order_promotion_code: orderCode.trim() || null,
         }),
       });
+      if (guest) {
+        result.data.guestEmail = Boolean(email.trim());
+        result.data.guestVnpay = form.payment_method === "vnpay";
+      }
       if (form.payment_method === "vnpay") {
         if (result.payment?.url) {
           onComplete(result.data, result.email_sent);
@@ -264,8 +278,12 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
       <div className="checkout-layout"><form className="checkout-form" onSubmit={submit}>
         {ships && !pendingPaymentOrder && <>
         <div className="checkout-full text-[12px]"><b>{t(alternateAddress ? "Thông tin nhận hàng" : "Thông tin hiện tại")}</b></div>
-        <label>{t("Người nhận")}<input required disabled={!alternateAddress} value={activeAddress.recipient_name} onChange={(event) => setActiveAddress((current) => ({ ...current, recipient_name: event.target.value }))} /></label>
-        <label>{t("Số điện thoại")}<input required disabled={!alternateAddress} type="tel" value={activeAddress.recipient_phone} onChange={(event) => setActiveAddress((current) => ({ ...current, recipient_phone: event.target.value }))} /></label>
+        {!guest && <label>{t("Người nhận")}<input required disabled={!alternateAddress} value={activeAddress.recipient_name} onChange={(event) => setActiveAddress((current) => ({ ...current, recipient_name: event.target.value }))} /></label>}
+        <label>{t("Số điện thoại")}<input required disabled={!alternateAddress} type="tel" autoComplete="tel" maxLength={20} value={activeAddress.recipient_phone} onChange={(event) => setActiveAddress((current) => ({ ...current, recipient_phone: event.target.value }))} /></label>
+        {guest && <>
+          <label>{t("Email (không bắt buộc)")}<input type="email" autoComplete="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
+          {!busy && <GuestReminder phone={form.recipient_phone} onRegister={onRegister} />}
+        </>}
         <label className="checkout-full">{t("Địa chỉ cụ thể")}<input required disabled={!alternateAddress} maxLength="1024" placeholder={t("Số nhà, tên đường")} value={activeAddress.address_line} onChange={(event) => setActiveAddress((current) => ({ ...current, address_line: event.target.value }))} /></label>
         <GhnAddressFields
           key={alternateAddress ? "alternate-delivery-address" : "saved-delivery-address"}
@@ -275,10 +293,10 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
           disabled={!alternateAddress && activeAddress.is_new_to_address}
           allowLegacyToggle
         />
-        <label className="checkout-old-address">
+        {!guest && <label className="checkout-old-address">
           <input type="checkbox" checked={alternateAddress} onChange={(event) => toggleAlternateAddress(event.target.checked)} />
           {t("Địa chỉ nhận hàng khác")}
-        </label>
+        </label>}
         </>}
         {hasDigital && <p className="checkout-full">{t("Ebook được mở trong Tủ sách điện tử sau khi thanh toán VNPAY.")}</p>}
         <fieldset className="checkout-payment checkout-full" disabled={busy}>
@@ -292,7 +310,8 @@ export function CheckoutModal({ cart, token, user, onClose, onComplete }) {
             <span><b>VNPAY</b><small>{t(ships ? "Thanh toán trực tuyến cả tiền sách và phí giao hàng qua VNPAY." : "Đơn Ebook không có phí giao hàng.")}</small></span>
           </label>
         </fieldset>
-        {!pendingPaymentOrder && <section className="checkout-promotions checkout-full">
+        {guest && quoteError && <p className="order-message order-error checkout-full">{t(quoteError)}</p>}
+        {!guest && !pendingPaymentOrder && <section className="checkout-promotions checkout-full">
           <b>{t('Mã giảm giá đơn hàng')}</b>
           <div className="checkout-promo-input"><input aria-label={t('Nhập mã giảm giá')} value={orderCode} onChange={(event) => setOrderCode(event.target.value.toUpperCase())} placeholder={t('Nhập mã hoặc chọn gợi ý')} /><button type="button" className="secondary" onClick={() => setOrderCode('')} disabled={!orderCode}>{t('Bỏ mã')}</button></div>
           {quoteError && <p className="order-message order-error">{quoteError}</p>}

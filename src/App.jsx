@@ -33,6 +33,7 @@ import { CustomerProfile, AdminProfileEditor } from "./customer/ProfileForms.jsx
 import { AuthPage } from "./auth/AuthPage.jsx";
 import CategoryManager from "./catalog/CategoryManager.jsx";
 import Storefront from "./storefront/Storefront.jsx";
+import { transferGuestCart } from "./orders/guestCart.js";
 import { AdminOrders, CustomerOrders } from "./orders/OrderFeatures.jsx";
 import { ACCESS_KEY, REFRESH_KEY, api } from "./shared/api.js";
 import { useLanguage } from "./shared/i18n.jsx";
@@ -192,6 +193,8 @@ export default function App() {
     T(accessToken);
     U(d.data.user);
     if (d.data.user?.role === "customer") {
+      transferGuestCart(d.data.user.id);
+      setShowAuth(false);
       const view = paymentView() || (ebookBookId ? "ebooks" : null);
       if (paymentView() === "ebooks") {
         const params = new URLSearchParams(window.location.search);
@@ -359,6 +362,7 @@ export default function App() {
     return showAuth ? (
       <>
         <AuthPage
+          initialMode={showAuth === "register" ? "register" : "login"}
           onLogin={login}
           onRegister={register}
           onResendRegistration={resendRegistration}
@@ -368,7 +372,7 @@ export default function App() {
         {toast && <div className="toast">{t(toast)}</div>}
       </>
     ) : (
-      <Storefront onLogin={() => setShowAuth(true)} onOpenEbook={openEbooks} />
+      <Storefront onLogin={() => setShowAuth(true)} onRegister={() => setShowAuth("register")} onOpenEbook={openEbooks} />
     );
   if (user.role === "customer" && showStore)
     return (
