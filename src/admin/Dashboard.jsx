@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BarChart3, BookOpen, Boxes, CircleDollarSign, ShoppingBag, Truck, TrendingUp, RefreshCw, LoaderCircle, Menu, ArrowUpRight } from "lucide-react";
 import { api } from "../shared/api.js";
 import { useLanguage } from "../shared/i18n.jsx";
+import CustomerRanking from "./CustomerRanking.jsx";
 import "./dashboard.css";
 
 const PERIODS = { day: "Ngày", week: "Tuần", month: "Tháng", quarter: "Quý", year: "Năm" };
@@ -126,6 +127,7 @@ export default function Dashboard({ token, onOpenMenu, onViewOrders, onViewProdu
         {summary.orders === 0 && <p className="dashboard-empty">{t("Chưa có đơn đã thanh toán trong khoảng này.")}</p>}
         <SalesChart rows={data.series} period={data.range.period} metric={metric} />
       </section>
+      {data.customers && <CustomerRanking customers={data.customers} />}
       <div className="dashboard-bottom-grid">
         <section className="dashboard-card"><header><h2>{t("Sách bán chạy")}</h2><button className="order-toggle" onClick={onViewProducts}>{t("Sản phẩm")} <ArrowUpRight size={13} /></button></header>
           {data.top_products.length ? <ol className="dashboard-top-books">{data.top_products.map((book, index) => <li key={book.book_id}><em>{String(index + 1).padStart(2, "0")}</em><div><b>{book.title}</b><small>{book.orders} {t("đơn đã thanh toán")}</small></div><strong>{book.units}<small>{t("cuốn")}</small></strong></li>)}</ol> : <p className="dashboard-empty">{t("Chưa có dữ liệu bán hàng.")}</p>}

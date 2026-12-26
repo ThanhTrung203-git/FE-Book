@@ -77,6 +77,22 @@
 .dashboard-caption{color:#a99fb3;font-size:9px}
 .dashboard-empty{padding:20px 0;color:#a398ae;font-size:11px}
 .dashboard-table-scroll{overflow:auto}
+.buyer-ranking>header,.buyer-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.buyer-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.buyer-groups button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:16px;border:1px solid var(--theme-border);border-radius:10px;background:var(--theme-surface);text-align:left;color:var(--theme-text);cursor:pointer}
+.buyer-groups button[aria-pressed=true]{background:var(--theme-soft);border-color:var(--theme-accent);color:var(--theme-accent)}
+.buyer-groups button:hover{border-color:var(--theme-accent)}
+.buyer-groups strong{display:flex;align-items:center;gap:7px;font-size:13px}
+.buyer-groups b{grid-column:2;grid-row:1/3;font-size:18px;overflow-wrap:anywhere}
+.buyer-tools,.buyer-groups span{font-size:11px;color:var(--theme-muted)}
+.buyer-tools{margin:16px 0}
+.buyer-tools input{width:min(100%,270px);padding:9px 12px;border:1px solid var(--theme-border);border-radius:7px;background:var(--theme-surface);color:var(--theme-text);font-size:12px}
+.dashboard-card.buyer-ranking :is(th,td,td b){font-size:12px;white-space:nowrap;color:var(--theme-text)}
+.buyer-ranking td a{display:block;width:fit-content;line-height:1.7;text-decoration:none;color:var(--theme-accent)}
+.buyer-ranking td a:hover{text-decoration:underline}
+.buyer-ranking td strong,.buyer-ranking th[aria-sort]{color:var(--theme-accent);font-weight:700}
+@media(max-width:950px){.buyer-groups button{grid-template-columns:1fr;padding:12px}.buyer-groups b{grid-column:auto;grid-row:auto;font-size:15px}}
+@media(max-width:560px){.buyer-groups{grid-template-columns:1fr}.buyer-tools input{width:100%}}
 .dashboard-card table{border-collapse:collapse;width:100%;text-align:left}
 .dashboard-card th{padding:11px 10px;background:#faf8fc;font-size:9px;font-weight:500;color:#a298ad;white-space:nowrap}
 .dashboard-card td{padding:14px 10px;border-bottom:1px solid #f2eef6;font-size:10px;color:#8a7d96}
