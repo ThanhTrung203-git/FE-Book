@@ -3,6 +3,25 @@ import { Languages } from "lucide-react";
 import { localizeCategory } from "./categoryTranslations.js";
 
 const dictionary = {
+  "Điều chỉnh": "Correct status",
+  "Điều chỉnh trạng thái": "Correct order status",
+  "Xác nhận chuyển trạng thái": "Confirm status change",
+  "Xác nhận hủy đơn": "Confirm cancellation",
+  "Hủy đơn sẽ hoàn kho và giải phóng ưu đãi. Không thể hoàn tác.": "Cancellation restores inventory and releases reserved discounts. This cannot be undone.",
+  "Xác nhận đã giao sẽ ghi nhận thanh toán COD và khóa điều chỉnh.": "Delivery marks COD orders as paid and prevents further corrections.",
+  "Hệ thống sẽ kiểm tra vận đơn với GHN trước khi lưu.": "Shipment status will be checked with GHN before saving.",
+  "Lý do điều chỉnh (5–500 ký tự)": "Reason for correction (5–500 characters)",
+  "Không thể điều chỉnh đơn hàng này.": "This order cannot be corrected.",
+  "Vui lòng nhập lý do điều chỉnh từ 5 đến 500 ký tự.": "Enter a reason between 5 and 500 characters.",
+  "Đơn hàng đã thay đổi. Vui lòng làm mới và thử lại.": "This order has changed. Refresh and try again.",
+  "Không thể hủy đơn COD đã thu tiền.": "A paid COD order cannot be cancelled.",
+  "Cần tạo vận đơn GHN trước khi xác nhận giao hàng.": "Create a GHN shipment before marking this order as shipped or delivered.",
+  "Không xác minh được vận đơn GHN. Vui lòng thử lại.": "Could not verify the GHN shipment. Please try again.",
+  "Chỉ được điều chỉnh trước khi GHN lấy hàng.": "Corrections are only allowed before GHN pickup.",
+  "GHN chưa cho phép hủy đơn hoặc hàng chưa hoàn về.": "GHN does not allow cancellation or the parcel has not been returned yet.",
+  "GHN chưa xác nhận giao hàng thành công.": "GHN has not confirmed delivery.",
+  "GHN chưa lấy hàng. Chưa thể chuyển sang Đang giao.": "GHN has not collected the parcel. It cannot be marked as shipped yet.",
+  "Trạng thái vận đơn GHN không phù hợp. Hãy đồng bộ và kiểm tra lại.": "GHN shipment status does not allow this change. Sync and check again.",
   "{count} cuốn": "{count} books",
   "Chưa đọc": "Unread",
   "Chờ thanh toán": "Awaiting payment",
@@ -1055,6 +1074,7 @@ const dictionary = {
 };
 
 const shipmentStatuses = {
+  sim_picked: "Mô phỏng · Đã lấy hàng", sim_delivering: "Mô phỏng · Đang giao", sim_delivered: "Mô phỏng · Đã giao",
   ready_to_pick: "Chờ lấy hàng", picking: "Đang lấy hàng", picked: "Đã lấy hàng",
   storing: "Đang phân loại", transporting: "Đang vận chuyển", sorting: "Đang phân loại",
   delivering: "Đang giao", delivered: "Đã giao", delivery_fail: "Giao hàng thất bại",
@@ -1064,6 +1084,11 @@ const shipmentStatuses = {
   "Failed to fetch": "Không kết nối được máy chủ. Vui lòng thử lại.",
 };
 Object.assign(dictionary, {
+  "Mô phỏng · Đã lấy hàng": "Simulation · Picked up",
+  "Mô phỏng · Đang giao": "Simulation · Out for delivery",
+  "Mô phỏng · Đã giao": "Simulation · Delivered",
+  "Mô phỏng vận chuyển": "Shipping simulation",
+  "GHN Sandbox cho phép cập nhật đơn trước khi vận đơn chuyển trạng thái. Trạng thái trên GHN vẫn giữ nguyên.": "GHN Sandbox allows advancing the order before the shipment status changes. This does not change the status on GHN.",
   "Không giới hạn": "No limit",
   "Giá thấp nhất": "Minimum price",
   "Giá cao nhất": "Maximum price",

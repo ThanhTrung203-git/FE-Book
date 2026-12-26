@@ -79,7 +79,8 @@ export function BulkPanel({selection,actions,disabled=false,onBusyChange,onCompl
           </select>
         </label>}
         <button type="button" className={action?.danger?"secondary danger":"primary"}
-          disabled={busy||!action||(action.input&&!argument)} onClick={apply}>{t("Xác nhận")}</button>
+          disabled={busy||!action||(action.input&&!argument)}
+          onClick={() => action.confirm ? action.confirm(selection.selectedRows, apply) : apply()}>{t("Xác nhận")}</button>
         {running&&<span className="bulk-progress" role="status"><LoaderCircle size={15} className="spin"/>{progress}/{total}</span>}
       </div>
     </section>}

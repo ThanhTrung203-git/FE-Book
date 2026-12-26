@@ -6,7 +6,7 @@ import { RETURN_STATUS } from "../orders/OrderReturns.jsx";
 import "./customerFeatures.css";
 
 const EVENT_LABELS = { order_created:"Đặt đơn", order_status:"Cập nhật đơn hàng", payment_paid:"Thanh toán thành công", payment_failed:"Thanh toán chưa thành công", payment_review:"Thanh toán cần đối soát", payment_expired:"Hết hạn thanh toán", expiry_review:"Chờ đối soát thanh toán", shipment_created:"Đã tạo vận đơn", shipping_status:"Cập nhật vận chuyển", return_requested:"Đã gửi yêu cầu đổi trả", return_status:"Yêu cầu đổi trả được cập nhật" };
-const SOURCES = {customer:"Khách hàng",admin:"Cửa hàng",system:"Hệ thống",ghn:"GHN",vnpay:"VNPAY"};
+const SOURCES = {customer:"Khách hàng",admin:"Cửa hàng",system:"Hệ thống",ghn:"GHN",vnpay:"VNPAY",simulation:"Mô phỏng vận chuyển"};
 const STATES = {pending:"Chờ xác nhận",confirmed:"Đã xác nhận",processing:"Đang chuẩn bị",shipped:"Đang giao",delivered:"Đã giao",cancelled:"Đã hủy",paid:"Đã thanh toán",failed:"Thanh toán chưa thành công",expired:"Hết hạn thanh toán",refund_required:"Cần xử lý hoàn tiền",review_required:"Cần đối soát thanh toán"};
 
 export function CustomerActivityNav({token,onOpenOrder,onWishlist}) {

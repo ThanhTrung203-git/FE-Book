@@ -1720,6 +1720,16 @@ html[data-theme="dark"][data-theme="dark"] .mp-detail-availability {
 html[data-theme="dark"][data-theme="dark"] .mp-description p {
   color: #c0afd4
 }
+/* ebooks/library.css */
+html[data-theme="dark"] .shelf-book {
+  box-shadow: 0 5px 20px #00000006
+}
+html[data-theme="dark"] .shelf-book:is(:hover,:focus-visible) {
+  box-shadow: 0 9px 28px #00000016
+}
+html[data-theme="dark"] .shelf-fallback {
+  color: #ffffff
+}
 /* ebooks/reader.css */
 html[data-theme="dark"] .moc-reader {
   --ink: #cbbddb;

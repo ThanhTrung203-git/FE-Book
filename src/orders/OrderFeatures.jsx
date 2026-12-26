@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, LoaderCircle, PackageCheck, Refres
 import { api } from "../shared/api.js";
 import { useLanguage } from "../shared/i18n.jsx";
 import StatusDropdown from "./StatusDropdown.jsx";
+import OrderStatusConfirm from "./OrderStatusConfirm.jsx";
 import { getOrderDelivery } from "./orderDelivery.js";
 import { getOrderTotal } from "./orderTotals.js";
 import { AdminOrderReturns, CustomerOrderReturns } from "./OrderReturns.jsx";
@@ -21,6 +22,7 @@ const STATUSES = {
   delivered: "Đã giao",
   cancelled: "Đã hủy",
 };
+const PREVIOUS = { confirmed: "pending", processing: "confirmed", shipped: "processing" };
 const NEXT = {
   pending: ["confirmed", "cancelled"],
   confirmed: ["processing", "cancelled"],
@@ -29,6 +31,18 @@ const NEXT = {
   delivered: [],
   cancelled: [],
 };
+
+function statusOptions(order, t) {
+  const next = (NEXT[order.status] || []).filter(status =>
+    order.payment_method !== "vnpay" || (status === "cancelled"
+      ? ["unpaid", "failed"].includes(order.payment_status)
+      : order.payment_status === "paid"));
+  const options = [order.status, ...next].map(value => ({
+    value, label: t(STATUSES[value] || value),
+    tone: value === "delivered" ? "green" : value === "cancelled" ? "red" : "purple",
+  }));
+  return options;
+}
 
 function OrderItems({ items = [] }) {
   const { t, money } = useLanguage();
@@ -281,6 +295,7 @@ export function AdminOrders({ token, onClose, notify }) {
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(null);
   const [bulkBusy,setBulkBusy]=useState(false);
+  const [change, setChange] = useState(null);
   const scope=JSON.stringify([page,statusFilter,timeUnit,timeValue]);
   const selection=useBulkSelection(orders,scope);
   const load = useCallback(async () => {
@@ -300,11 +315,17 @@ export function AdminOrders({ token, onClose, notify }) {
   }, [page, statusFilter, timeUnit, timeValue, token]);
   useEffect(() => { load(); }, [load]);
 
-  async function mutate(order, action, status) {
+  const patchStatus = (order, status, reason) => api(`/admin/orders/${order.id}/status`, {
+    method: "PATCH", token, body: JSON.stringify({ status, expected_status: order.status, reason }),
+  });
+  function requestChange(order, status, correction = false) {
+    setChange({ rows: [order], status, correction, submit: reason => mutate(order, "status", status, reason) });
+  }
+  async function mutate(order, action, status, reason) {
     setBusy(`${order.id}:${action}`);
     try {
       if (action === "status") {
-        await api(`/admin/orders/${order.id}/status`, { method: "PATCH", token, body: JSON.stringify({ status }) });
+        await patchStatus(order, status, reason);
         notify(t("Đã cập nhật trạng thái đơn hàng."));
       } else if (action === "create") {
         await api(`/admin/orders/${order.id}/shipment`, { method: "POST", token });
@@ -314,7 +335,10 @@ export function AdminOrders({ token, onClose, notify }) {
         notify(`${t("Đã đồng bộ trạng thái GHN:")} ${result.data?.shipment?.status || t("hoàn tất")}.`);
       }
       await load();
-    } catch (requestError) { notify(t(requestError.message)); }
+    } catch (requestError) {
+      if (action === "status") throw requestError;
+      notify(t(requestError.message));
+    }
     finally { setBusy(""); }
   }
 
@@ -331,7 +355,8 @@ export function AdminOrders({ token, onClose, notify }) {
         }
         return null;
       },
-      run:order=>api("/admin/orders/"+order.id+"/status",{method:"PATCH",token,body:JSON.stringify({status})}),
+      confirm: (rows, submit) => setChange({ rows, status, submit }),
+      run: order => patchStatus(order, status),
     })),
     {id:"create_shipment",label:"Tạo vận đơn cho các đơn đã chọn",check:order=>{
       if(order.requires_shipping===false)return "Đơn Ebook không có phí giao hàng.";
@@ -344,6 +369,7 @@ export function AdminOrders({ token, onClose, notify }) {
   ];
   const pages = Math.max(1, Math.ceil(meta.total / (meta.limit || 20)));
   return <div className="admin-page-panel">
+    {change && <OrderStatusConfirm sandbox={meta.ghn_sandbox} change={change} labels={STATUSES} onClose={() => setChange(null)} />}
     <section className="admin-orders admin-page-card" aria-labelledby="admin-orders-title">
       <header className="admin-orders-heading"><div><span className="store-kicker">{t("TRUNG TÂM ĐIỀU HÀNH")}</span><h2 id="admin-orders-title">{t("Quản lý đơn hàng")}</h2><p>{meta.total} {t("đơn hàng trong cửa hàng.")}</p></div><button className="icon" onClick={onClose} aria-label={t("Đóng")}><X /></button></header>
       <div className="return-navigation">
@@ -392,13 +418,15 @@ export function AdminOrders({ token, onClose, notify }) {
             <div className="admin-order-actions">
               <StatusDropdown value={order.status} disabled={Boolean(busy) || bulkBusy || !NEXT[order.status]?.length}
                 label={t("Trạng thái đơn hàng: {code}", { code: order.order_code })}
-                onChange={(status) => mutate(order, "status", status)}
-                options={[order.status, ...(NEXT[order.status] || []).filter((status) => order.payment_method !== "vnpay" || (status === "cancelled" ? ["unpaid", "failed"].includes(order.payment_status) : order.payment_status === "paid"))].map((value) => ({
-                  value, label: t(STATUSES[value] || value),
-                  tone: value === "delivered" ? "green" : value === "cancelled" ? "red" : "purple",
-                }))} />
+                onChange={(status) => requestChange(order, status)}
+                options={statusOptions(order, t)} />
+              {PREVIOUS[order.status] && order.requires_shipping !== false &&
+                (order.payment_method === "cod" ? order.payment_status === "unpaid" : order.payment_status === "paid") &&
+                <button type="button" className="secondary" disabled={Boolean(busy)||bulkBusy}
+                  onClick={() => requestChange(order, PREVIOUS[order.status], true)}>{t("Điều chỉnh")}</button>}
               {order.requires_shipping !== false && !order.ghn_order_code && (order.payment_method !== "vnpay" || order.payment_status === "paid") && !["cancelled", "delivered"].includes(order.status) && <button className="secondary" disabled={Boolean(busy)||bulkBusy} onClick={() => mutate(order, "create")}><PackageCheck size={15} /> {t("Tạo vận đơn")}</button>}
-              {order.ghn_order_code && <><span className="ghn-code"><Truck size={14} /> {order.ghn_order_code} · {t(order.ghn_status || "chưa cập nhật")}</span><button className="secondary" disabled={Boolean(busy)||bulkBusy} onClick={() => mutate(order, "sync")}><RefreshCw size={14} /> {t("Đồng bộ GHN")}</button></>}
+              {order.ghn_order_code && <span className="ghn-code"><Truck size={14} /> {order.ghn_order_code} · {t(order.ghn_status || "chưa cập nhật")}</span>}
+              {order.ghn_order_code && <button className="secondary" disabled={Boolean(busy)||bulkBusy} onClick={() => mutate(order, "sync")}><RefreshCw size={14} /> {t("Đồng bộ GHN")}</button>}
               <button className="order-toggle" onClick={() => setExpanded(expanded === order.id ? null : order.id)}>{expanded === order.id ? t("Thu gọn") : t("Chi tiết")}</button>
             </div>
             <OrderPayment order={order} />
