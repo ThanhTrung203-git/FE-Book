@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../shared/api.js";
 import { useLanguage } from "../shared/i18n.jsx";
-import EbookAdminReader from "./EbookAdminReader.jsx";
+import EbookReader from "./EbookReader.jsx";
 import EbookContentEditor from "./EbookContentEditor.jsx";
 
 export default function EbookEditor({ book, token, onClose }) {
@@ -63,7 +63,7 @@ export default function EbookEditor({ book, token, onClose }) {
       {Boolean(edition?.is_demo) && <p className="text-(--theme-accent)">{t("Ebook demo · Nội dung giả lập")}</p>}
       {!ready && !feedback && <p>{t("Đang tải…")}</p>}
       {ready && !pageCount && <p>{t("Cuốn này chưa có nội dung Ebook để đọc.")}</p>}
-      {reading && <EbookAdminReader path={path} token={token} pageCount={pageCount} />}
+      {reading && <EbookReader mode="admin" book={{ ...book, page_count: pageCount }} token={token} onClose={() => setReading(false)} />}
       {ready && !reading && <form className="grid gap-3" onSubmit={event => {
           event.preventDefault();
           perform(async () => {

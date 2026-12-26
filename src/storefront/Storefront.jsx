@@ -1,3 +1,4 @@
+import EbookReader from "../ebooks/EbookReader.jsx";
 import PriceRangeFilter, { priceRangeLabel } from "./PriceRangeFilter.jsx";
 import StoreSearch from "./StoreSearch.jsx";
 import StorefrontQuickLinks from "./StorefrontQuickLinks.jsx";
@@ -100,6 +101,8 @@ function BookDetails({ book, onClose, loading, error, onAddToCart, token, user, 
   const closeButton = useRef(null);
   const [couponSuggestions, setCouponSuggestions] = useState([]);
   const [edition, setEdition] = useState(null);
+  const [preview, setPreview] = useState(false);
+  const versionPicker = useRef(null);
   const [ownsEbook, setOwnsEbook] = useState(false);
   const [format, setFormat] = useState("paper");
   useEffect(() => {
@@ -186,8 +189,23 @@ function BookDetails({ book, onClose, loading, error, onAddToCart, token, user, 
           <X />
         </button>
         <div className="store-detail-main">
-          <div className="mp-detail-cover">
-            <BookCover book={book} large />
+          <div>
+            <div className="mp-detail-cover">
+              <BookCover book={book} large />
+            </div>
+            {offered?.preview_pages > 0 && !ownsEbook &&
+              <button type="button" className="reader-trigger" onClick={() => setPreview(true)}>
+                <BookOpen size={17} /> {t("Đọc thử")} · {t("{count} trang", { count: offered.preview_pages })}
+              </button>}
+            {preview && offered && <EbookReader mode="preview" book={{ ...offered, cover_url: book.cover_url }}
+              onClose={() => setPreview(false)} onChoose={() => {
+                setPreview(false);
+                setFormat(offered.ebook_available ? "ebook" : "combo");
+                requestAnimationFrame(() => {
+                  versionPicker.current?.querySelector("input:checked")?.focus();
+                  versionPicker.current?.scrollIntoView({ block: "center" });
+                });
+              }} />}
           </div>
           <div className="store-detail-copy">
             <span className="store-category">
@@ -204,7 +222,7 @@ function BookDetails({ book, onClose, loading, error, onAddToCart, token, user, 
               </p>
             )}
             {error && <p className="store-detail-error">{t(error)}</p>}
-            {offered && <fieldset className="mb-3 flex flex-wrap gap-2 rounded-lg border border-solid border-(--theme-border) px-3 py-2">
+            {offered && <fieldset ref={versionPicker} className="mb-3 flex flex-wrap gap-2 rounded-lg border border-solid border-(--theme-border) px-3 py-2">
               <legend>{t("Phiên bản")}</legend>
               {formats.map(option =>
                 <label key={option} className="inline-flex cursor-pointer items-center gap-1.5">

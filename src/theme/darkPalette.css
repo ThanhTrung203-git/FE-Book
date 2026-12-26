@@ -1720,6 +1720,21 @@ html[data-theme="dark"][data-theme="dark"] .mp-detail-availability {
 html[data-theme="dark"][data-theme="dark"] .mp-description p {
   color: #c0afd4
 }
+/* ebooks/reader.css */
+html[data-theme="dark"] .moc-reader {
+  --ink: #cbbddb;
+  --muted: #bcb1c9
+}
+html[data-theme="dark"] .moc-reader[data-paper="night"] {
+  --ink: #d5c4ae;
+  --muted: #c3afd4
+}
+html[data-theme="dark"] .moc-reader .reader-sheet {
+  box-shadow: 0 3px 22px #0000000d, 0 0 0 1px var(--rule)
+}
+html[data-theme="dark"] .moc-reader .reader-buy,
+html[data-theme="dark"] .moc-reader .reader-end button { color: #ffffff
+}
 /* orders/adminOrderFilters.css */
 html[data-theme="dark"] .admin-orders .admin-order-time-filters select,
 html[data-theme="dark"] .admin-orders .admin-order-time-filters input {
